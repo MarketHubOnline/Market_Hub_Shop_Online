@@ -22,7 +22,14 @@ export function initCategoriesUI() {
       ${escapeHtml(cat)}
     </button>
   `).join('');
+  
+if (prodCatSelect) {
+    prodCatSelect.innerHTML = CATEGORIES.filter(c => c !== 'All Categories')
+      .map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+  }
 
+  initHeroSlider();
+}
   if (prodCatSelect) {
     prodCatSelect.innerHTML = CATEGORIES.filter(c => c !== 'All Categories')
       .map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
@@ -316,7 +323,71 @@ export function renderProducts() {
     `;
   }).join('');
 }
+let heroSliderInitialized = false;
 
+export function initHeroSlider() {
+  if (heroSliderInitialized) return;
+  const slider = document.getElementById('heroSlider');
+  const track = document.getElementById('slidesTrack');
+  const dotsContainer = document.getElementById('sliderDots');
+  const prevBtn = document.getElementById('prevSlide');
+  const nextBtn = document.getElementById('nextSlide');
+
+  if (!slider || !track || !dotsContainer) return;
+  heroSliderInitialized = true;
+
+  const slides = Array.from(track.children);
+  let currentIndex = 0;
+  let slideInterval = null;
+
+  dotsContainer.innerHTML = '';
+  slides.forEach((_, idx) => {
+    const dot = document.createElement('span');
+    dot.className = `slider-dot${idx === 0 ? ' active' : ''}`;
+    dot.addEventListener('click', () => {
+      goToSlide(idx);
+      restartAutoSlide();
+    });
+    dotsContainer.appendChild(dot);
+  });
+
+  const dots = Array.from(dotsContainer.children);
+
+  function goToSlide(index) {
+    currentIndex = (index + slides.length) % slides.length;
+    track.style.transform = `translateX(-${currentIndex * 100}%)`;
+    dots.forEach((d, i) => d.classList.toggle('active', i === currentIndex));
+  }
+
+  function startAutoSlide() {
+    stopAutoSlide();
+    slideInterval = setInterval(() => goToSlide(currentIndex + 1), 3500);
+  }
+
+  function stopAutoSlide() {
+    if (slideInterval) clearInterval(slideInterval);
+  }
+
+  function restartAutoSlide() {
+    stopAutoSlide();
+    startAutoSlide();
+  }
+
+  prevBtn?.addEventListener('click', () => {
+    goToSlide(currentIndex - 1);
+    restartAutoSlide();
+  });
+
+  nextBtn?.addEventListener('click', () => {
+    goToSlide(currentIndex + 1);
+    restartAutoSlide();
+  });
+
+  slider.addEventListener('mouseenter', stopAutoSlide);
+  slider.addEventListener('mouseleave', startAutoSlide);
+
+  startAutoSlide();
+}
 Object.assign(window, {
   selectCategory,
   quickTagCategory,
