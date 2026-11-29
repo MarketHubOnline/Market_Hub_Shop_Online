@@ -124,37 +124,82 @@
          VIEW 1: MARKETPLACE
          ========================================================= -->
     <section id="view-marketplace">
+      <!-- SHOPEE-STYLE HERO: LEFT SLIDER + RIGHT 2 STACKED BANNERS (EQUAL HEIGHT) -->
       <div id="hero-showcase-banner" class="hero-showcase">
-        <div>
-          <div class="hero-pill">🌿 FARM-FRESH HARVESTS &amp; TECH DEALS</div>
-          <h1 class="hero-title">Fresh Local Produce &amp; Everyday Gadgets in One Green Marketplace</h1>
-          <p class="hero-sub">Shop crisp vegetables straight from local growers alongside trusted smartphones, accessories, and daily essentials with transparent barangay delivery rates.</p>
-          <div class="hero-actions">
-            <button class="hero-btn-light" onclick="quickTagCategory('Fresh Produce & Farm')">🥬 Shop Fresh Harvests</button>
-            <button class="hero-btn-glass" onclick="quickTagCategory('Smartphones & Tablets')">📱 Browse Gadgets</button>
+        <!-- Left Main Carousel Slider -->
+        <div class="hero-slider-wrap" id="hero-slider-wrap">
+          <div class="hero-slides-track" id="hero-slides-track">
+            <!-- Slide 1 -->
+            <div class="hero-slide slide-green">
+              <div class="hero-slide-content">
+                <div class="hero-pill">🌿 FARM-FRESH HARVESTS &amp; LOCAL GROWERS</div>
+                <h1 class="hero-title">Fresh Local Produce Straight From Farm to Your Table</h1>
+                <p class="hero-sub">Crisp vegetables, fruits, and daily harvests from trusted growers with transparent barangay delivery rates.</p>
+                <div class="hero-actions">
+                  <button type="button" class="hero-btn-light" onclick="quickTagCategory('Fresh Produce & Farm')">🥬 Shop Fresh Harvests</button>
+                  <button type="button" class="hero-btn-glass" onclick="quickTagFreeShip()">🚚 Free Delivery</button>
+                </div>
+              </div>
+              <div class="hero-slide-art" aria-hidden="true">🥬🍅</div>
+            </div>
+
+            <!-- Slide 2 -->
+            <div class="hero-slide slide-emerald">
+              <div class="hero-slide-content">
+                <div class="hero-pill">📱 VERIFIED LOCAL TECH STORES</div>
+                <h1 class="hero-title">Smartphones, Chargers &amp; Everyday Gadgets</h1>
+                <p class="hero-sub">Browse quality mobile devices, earbuds, and accessories from verified local shops with COD or QR payment.</p>
+                <div class="hero-actions">
+                  <button type="button" class="hero-btn-light" onclick="quickTagCategory('Smartphones & Tablets')">📱 Browse Phones</button>
+                  <button type="button" class="hero-btn-glass" onclick="quickTagCategory('Gadgets & Accessories')">🎧 View Gadgets</button>
+                </div>
+              </div>
+              <div class="hero-slide-art" aria-hidden="true">📱⚡</div>
+            </div>
+
+            <!-- Slide 3 -->
+            <div class="hero-slide slide-forest">
+              <div class="hero-slide-content">
+                <div class="hero-pill">🎟️ 1-CLICK SHOP VOUCHERS &amp; PROMOS</div>
+                <h1 class="hero-title">Save More on Daily Pantry &amp; Home Essentials</h1>
+                <p class="hero-sub">Apply seller discount vouchers and free-shipping deals directly at checkout for fast local delivery.</p>
+                <div class="hero-actions">
+                  <button type="button" class="hero-btn-light" onclick="quickTagCategory('Groceries & Pantry')">🌾 Shop Pantry</button>
+                  <button type="button" class="hero-btn-glass" onclick="quickTagSearch('')">✨ Explore All</button>
+                </div>
+              </div>
+              <div class="hero-slide-art" aria-hidden="true">🎟️💚</div>
+            </div>
+          </div>
+
+          <button type="button" class="hero-arrow prev" onclick="heroStepSlide(-1)" aria-label="Previous slide">‹</button>
+          <button type="button" class="hero-arrow next" onclick="heroStepSlide(1)" aria-label="Next slide">›</button>
+
+          <div class="hero-dots" id="hero-dots">
+            <button type="button" class="hero-dot active" onclick="heroSlideTo(0)" aria-label="Slide 1"></button>
+            <button type="button" class="hero-dot" onclick="heroSlideTo(1)" aria-label="Slide 2"></button>
+            <button type="button" class="hero-dot" onclick="heroSlideTo(2)" aria-label="Slide 3"></button>
           </div>
         </div>
 
-        <div class="hero-visual-grid">
-          <div class="hero-float-card" onclick="quickTagCategory('Fresh Produce & Farm')">
-            <div class="hero-float-icon">🥬🍅</div>
-            <div class="hero-float-title">Farm &amp; Produce</div>
-            <div class="hero-float-desc">Harvested fresh daily</div>
+        <!-- Right 2 Stacked Promo Banners -->
+        <div class="hero-side-banners">
+          <div class="hero-side-card top-banner" onclick="quickTagCategory('Fresh Produce & Farm')">
+            <div class="hero-side-text">
+              <span class="hero-side-badge">🌱 HARVEST DEALS</span>
+              <div class="hero-side-title">Fresh Farm Produce</div>
+              <div class="hero-side-desc">Picked daily • Direct grower prices</div>
+            </div>
+            <div class="hero-side-icon">🥬🍅</div>
           </div>
-          <div class="hero-float-card" onclick="quickTagCategory('Smartphones & Tablets')">
-            <div class="hero-float-icon">📱⚡</div>
-            <div class="hero-float-title">Phones &amp; Tablets</div>
-            <div class="hero-float-desc">Verified local sellers</div>
-          </div>
-          <div class="hero-float-card" onclick="quickTagCategory('Gadgets & Accessories')">
-            <div class="hero-float-icon">🎧⌚</div>
-            <div class="hero-float-title">Audio &amp; Gadgets</div>
-            <div class="hero-float-desc">Chargers, buds &amp; gear</div>
-          </div>
-          <div class="hero-float-card" onclick="quickTagFreeShip()">
-            <div class="hero-float-icon">🚚💚</div>
-            <div class="hero-float-title">Free Shipping Deals</div>
-            <div class="hero-float-desc">Zero delivery fee items</div>
+
+          <div class="hero-side-card bottom-banner" onclick="quickTagFreeShip()">
+            <div class="hero-side-text">
+              <span class="hero-side-badge">🚚 ZERO SHIPPING</span>
+              <div class="hero-side-title">Free Delivery Items</div>
+              <div class="hero-side-desc">Selected produce &amp; gadgets near you</div>
+            </div>
+            <div class="hero-side-icon">🛵💚</div>
           </div>
         </div>
       </div>
@@ -1478,5 +1523,49 @@
     }
   </script>
   <script type="module" src="js/chat.js?v=20261127"></script>
+
+  <!-- Self-Contained Hero Banner Slider Controller -->
+  <script>
+    (function () {
+      let currentSlide = 0;
+      const totalSlides = 3;
+      let slideTimer = null;
+
+      function updateSliderUI() {
+        const track = document.getElementById('hero-slides-track');
+        const dots = document.querySelectorAll('#hero-dots .hero-dot');
+        if (!track) return;
+        track.style.transform = `translateX(-${currentSlide * 100}%)`;
+        dots.forEach((dot, idx) => {
+          dot.classList.toggle('active', idx === currentSlide);
+        });
+      }
+
+      window.heroSlideTo = function (index) {
+        currentSlide = ((index % totalSlides) + totalSlides) % totalSlides;
+        updateSliderUI();
+        resetAutoSlide();
+      };
+
+      window.heroStepSlide = function (delta) {
+        window.heroSlideTo(currentSlide + delta);
+      };
+
+      function resetAutoSlide() {
+        if (slideTimer) clearInterval(slideTimer);
+        slideTimer = setInterval(() => {
+          currentSlide = (currentSlide + 1) % totalSlides;
+          updateSliderUI();
+        }, 5000);
+      }
+
+      const wrap = document.getElementById('hero-slider-wrap');
+      if (wrap) {
+        wrap.addEventListener('mouseenter', () => { if (slideTimer) clearInterval(slideTimer); });
+        wrap.addEventListener('mouseleave', resetAutoSlide);
+      }
+      resetAutoSlide();
+    })();
+  </script>
 </body>
 </html>
