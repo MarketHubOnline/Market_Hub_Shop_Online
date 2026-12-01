@@ -58,7 +58,7 @@ export async function loadAdminDashboard() {
               ${isApproved
                 ? `<button class="secondary sm" style="border-color:#f59e0b;color:#b45309;" onclick="updateSellerApproval('${escapeHtml(s.id)}', '${escapeHtml(s.user_id)}', 'suspended')">⏸ Suspend</button>`
                 : ''}
-              <button class="danger-outline sm" style="background:#fef2f2;" onclick="terminateAndDeleteSeller('${escapeHtml(s.id)}', '${escapeHtml(s.user_id)}', '${escapeHtml(s.shop_name)}')" title="Permanently delete shop, products, images & history">
+              <button class="danger-outline sm" style="background:#fef2f2;" data-encoded-shop="${encodeURIComponent(s.shop_name || '')}" onclick="terminateAndDeleteSeller('${escapeHtml(s.id)}', '${escapeHtml(s.user_id)}', decodeURIComponent(this.dataset.encodedShop))" title="Permanently delete shop, products, images & history">
                 🗑️ Terminate &amp; Delete
               </button>
             </div>
