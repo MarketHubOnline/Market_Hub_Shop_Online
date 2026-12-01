@@ -89,7 +89,19 @@ export async function placeOrder() {
       grouped[item.seller_id].push(item);
     });
 
-    const activeVoucher = state.appliedCheckoutVoucher || null;
+    let activeVoucher = state.appliedCheckoutVoucher || null;
+    if (activeVoucher?.id) {
+      const { data: freshVoucher } = await supabaseClient
+        .from('vouchers')
+        .select('*')
+        .eq('id', activeVoucher.id)
+        .maybeSingle();
+      if (freshVoucher) {
+        activeVoucher = freshVoucher;
+      }
+    }
+
+    const now = new Date();
 
     for (const [sellerId, items] of Object.entries(grouped)) {
       const rawSubtotal = items.reduce((s, i) => s + Number(i.price) * Number(i.qty), 0);
@@ -101,9 +113,18 @@ export async function placeOrder() {
       let usedVoucherCode = '';
       let voucherNoteTag = '';
 
+      const currentUsed = Number(activeVoucher?.used_count || 0);
+      const maxUses = Number(activeVoucher?.usage_limit ?? Infinity);
+      const hasUsageLeft = currentUsed < maxUses;
+      const notExpired = !activeVoucher?.expires_at || new Date(activeVoucher.expires_at) >= now;
+      const isActive = activeVoucher?.is_active !== false;
+
       if (
         activeVoucher &&
         activeVoucher.seller_id === sellerId &&
+        isActive &&
+        notExpired &&
+        hasUsageLeft &&
         rawSubtotal >= Number(activeVoucher.min_spend || 0)
       ) {
         usedVoucherCode = activeVoucher.code;
@@ -152,11 +173,14 @@ export async function placeOrder() {
       const { error: ordErr } = await supabaseClient.from('orders').insert(orderPayload);
       if (ordErr) throw ordErr;
 
-      if (usedVoucherCode && activeVoucher) {
+      if (usedVoucherCode && activeVoucher && hasUsageLeft) {
+        const nextUsedCount = currentUsed + 1;
         await supabaseClient
           .from('vouchers')
-          .update({ used_count: Number(activeVoucher.used_count || 0) + 1 })
-          .eq('id', activeVoucher.id);
+          .update({ used_count: nextUsedCount })
+          .eq('id', activeVoucher.id)
+          .lt('used_count', maxUses);
+        activeVoucher.used_count = nextUsedCount;
       }
 
       for (const it of items) {
