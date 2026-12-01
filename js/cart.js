@@ -389,6 +389,7 @@ export async function applyCheckoutVoucher() {
     return;
   }
 
+  const now = new Date();
   let found = cartActiveVouchers.find(v => v.code.toUpperCase() === rawCode);
   if (!found && supabaseClient) {
     const { data } = await supabaseClient
@@ -400,12 +401,19 @@ export async function applyCheckoutVoucher() {
     if (data) found = data;
   }
 
-  if (!found) {
+  const isExpired = found?.expires_at && new Date(found.expires_at) < now;
+  const isExhausted = found && Number(found.used_count || 0) >= Number(found.usage_limit || 999999);
+
+  if (!found || found.is_active === false || isExpired || isExhausted) {
     appliedVoucherObj = null;
     state.appliedCheckoutVoucher = null;
     if (msgEl) {
       msgEl.style.color = 'var(--danger)';
-      msgEl.textContent = 'Invalid or expired voucher code.';
+      msgEl.textContent = isExpired
+        ? 'This voucher has already expired.'
+        : isExhausted
+          ? 'This voucher has reached its usage limit.'
+          : 'Invalid or inactive voucher code.';
     }
     renderAutoDetectedVouchers();
     recalculateCartCheckoutTotals();
