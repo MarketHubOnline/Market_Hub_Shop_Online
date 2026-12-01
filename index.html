@@ -1467,16 +1467,6 @@
   <div id="toast-container" class="toast-container"></div>
 
   <!-- Modular ES6 Entry Point -->
-  <script>
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.getRegistrations().then(regs => {
-        regs.forEach(reg => reg.unregister());
-      });
-    }
-    if ('caches' in window) {
-      caches.keys().then(keys => keys.forEach(k => caches.delete(k)));
-    }
-  </script>
-  <script type="module" src="js/chat.js?v=20261127"></script>
+  <script type="module" src="js/chat.js?v=20261201"></script>
 </body>
 </html>
