@@ -772,6 +772,95 @@ export function refreshPhotoSlotsUI() {
   });
 }
 
+const VARIANT_TAG_START = '[VARIANTS_JSON]';
+const VARIANT_TAG_END = '[/VARIANTS_JSON]';
+
+export function parseProductVariantsFromDesc(rawDesc = '') {
+  const text = String(rawDesc || '');
+  const sIdx = text.indexOf(VARIANT_TAG_START);
+  const eIdx = text.indexOf(VARIANT_TAG_END);
+  if (sIdx === -1 || eIdx === -1 || eIdx <= sIdx) {
+    return { cleanDesc: text.trim(), groupLabel: '', variants: [] };
+  }
+  const jsonPart = text.slice(sIdx + VARIANT_TAG_START.length, eIdx).trim();
+  const cleanDesc = (text.slice(0, sIdx) + text.slice(eIdx + VARIANT_TAG_END.length)).trim();
+  try {
+    const parsed = JSON.parse(jsonPart);
+    return {
+      cleanDesc,
+      groupLabel: String(parsed?.groupLabel || '').trim(),
+      variants: Array.isArray(parsed?.variants) ? parsed.variants : []
+    };
+  } catch (_) {
+    return { cleanDesc, groupLabel: '', variants: [] };
+  }
+}
+
+function buildDescriptionWithVariants(rawDesc = '', groupLabel = '', variants = []) {
+  const { cleanDesc } = parseProductVariantsFromDesc(rawDesc);
+  const validVariants = (variants || [])
+    .map(v => ({
+      name: String(v.name || '').trim(),
+      price: Number(v.price || 0),
+      cost_price: Number(v.cost_price || 0),
+      stock: Math.max(0, parseInt(v.stock, 10) || 0)
+    }))
+    .filter(v => v.name && v.price > 0);
+
+  if (!validVariants.length) return cleanDesc;
+  const payload = JSON.stringify({
+    groupLabel: String(groupLabel || 'Option').trim() || 'Option',
+    variants: validVariants
+  });
+  return `${cleanDesc ? cleanDesc + '\n\n' : ''}${VARIANT_TAG_START}${payload}${VARIANT_TAG_END}`;
+}
+
+export function renderVariantRowsUI(variants = [], groupLabel = '') {
+  const groupEl = document.getElementById('prod-variant-group');
+  const container = document.getElementById('prod-variants-rows');
+  if (!container) return;
+  if (groupEl) groupEl.value = groupLabel || '';
+
+  if (!variants.length) {
+    container.innerHTML = `<div style="font-size:0.75rem;color:var(--muted);">No options added. Click <strong>"+ Add Option"</strong> for 1kg/1/2kg, sizes, or colors.</div>`;
+    return;
+  }
+
+  container.innerHTML = variants.map((v, idx) => `
+    <div class="variant-row-item" style="display:grid;grid-template-columns:2fr 1fr 1fr 1fr auto;gap:0.4rem;align-items:center;background:#fff;padding:0.45rem;border:1px solid var(--border);border-radius:6px;">
+      <input type="text" class="var-name-inp" placeholder="Option (e.g. 1 Kilo / Size M)" value="${escapeHtml(v.name || '')}" />
+      <input type="number" class="var-price-inp" step="0.01" min="1" placeholder="Price ₱" value="${v.price ?? ''}" />
+      <input type="number" class="var-cost-inp" step="0.01" min="0" placeholder="Cost ₱" value="${v.cost_price ?? 0}" />
+      <input type="number" class="var-stock-inp" min="0" placeholder="Stock" value="${v.stock ?? 10}" />
+      <button type="button" class="danger-outline sm" onclick="removeProductVariantRow(${idx})">✕</button>
+    </div>
+  `).join('');
+}
+
+function collectVariantsFromUI() {
+  const groupLabel = (document.getElementById('prod-variant-group')?.value || '').trim();
+  const rows = Array.from(document.querySelectorAll('#prod-variants-rows .variant-row-item'));
+  const variants = rows.map(r => ({
+    name: r.querySelector('.var-name-inp')?.value.trim() || '',
+    price: Number(r.querySelector('.var-price-inp')?.value || 0),
+    cost_price: Number(r.querySelector('.var-cost-inp')?.value || 0),
+    stock: Math.max(0, parseInt(r.querySelector('.var-stock-inp')?.value, 10) || 0)
+  })).filter(v => v.name && v.price > 0);
+  return { groupLabel, variants };
+}
+
+export function addProductVariantRow() {
+  const current = collectVariantsFromUI().variants;
+  current.push({ name: '', price: '', cost_price: 0, stock: 10 });
+  renderVariantRowsUI(current, document.getElementById('prod-variant-group')?.value || '');
+}
+
+export function removeProductVariantRow(idx) {
+  const current = collectVariantsFromUI().variants;
+  current.splice(idx, 1);
+  renderVariantRowsUI(current, document.getElementById('prod-variant-group')?.value || '');
+}
+
 export async function saveProduct(e) {
   e.preventDefault();
   if (!supabaseClient || !state.currentUser) return;
@@ -795,7 +884,14 @@ export async function saveProduct(e) {
     delivery_area: document.getElementById('prod-area').value.trim() || state.currentSellerRecord?.location || 'All Areas',
     is_free_shipping: isFreeShip,
     shipping_fee: shipFeeVal,
-    description: document.getElementById('prod-desc').value.trim(),
+    description: (() => {
+      const { groupLabel, variants } = collectVariantsFromUI();
+      return buildDescriptionWithVariants(
+        document.getElementById('prod-desc').value.trim(),
+        groupLabel,
+        variants
+      );
+    })(),
     image_url: validPhotos[0] || '',
     extra_images: validPhotos.slice(1)
   };
@@ -843,7 +939,9 @@ export function editSellerProduct(productId) {
   document.getElementById('prod-shipping-fee').value = isFree ? 0 : (prod.shipping_fee ?? 0);
   toggleProductShippingFeeInput();
 
-  document.getElementById('prod-desc').value = prod.description || '';
+  const { cleanDesc, groupLabel, variants } = parseProductVariantsFromDesc(prod.description || '');
+  document.getElementById('prod-desc').value = cleanDesc;
+  renderVariantRowsUI(variants, groupLabel);
 
   const rawImgs = [];
   if (prod.image_url) rawImgs.push(prod.image_url);
@@ -860,6 +958,7 @@ export function editSellerProduct(productId) {
 
 export function resetProductForm() {
   document.getElementById('product-form').reset();
+  renderVariantRowsUI([], '');
   document.getElementById('edit-product-id').value = '';
   document.getElementById('prod-cost-price').value = 0;
   document.getElementById('prod-is-free-ship').value = 'false';
@@ -1190,6 +1289,8 @@ Object.assign(window, {
   triggerSlotFile,
   handleSlotFileChange,
   removePhotoSlot,
+  addProductVariantRow,
+  removeProductVariantRow,
   saveProduct,
   editSellerProduct,
   resetProductForm,
