@@ -6,6 +6,81 @@ import { escapeHtml, formatPeso, getProductImages } from './utils.js';
 import { switchView } from './navigation.js';
 import { selectCategory, updateShopSelectionUI, renderVerifiedShops, renderProducts } from './marketplace.js';
 import { openDirectChat } from './chat.js';
+import { parseProductVariantsFromDesc } from './seller.js';
+
+let pdpActiveVariants = [];
+let pdpSelectedVariantIdx = -1;
+
+export function selectPdpVariant(idx) {
+  if (!state.activePdpProduct || !Array.isArray(pdpActiveVariants) || !pdpActiveVariants[idx]) return;
+  const v = pdpActiveVariants[idx];
+  pdpSelectedVariantIdx = idx;
+
+  const vPrice = Number(v.price || state.activePdpProduct.price || 0);
+  const vStock = Math.max(0, Number(v.stock ?? state.activePdpProduct.stock ?? 0));
+  const outOfStock = vStock <= 0;
+
+  document.getElementById('pdp-price').textContent = formatPeso(vPrice);
+  const qtyInput = document.getElementById('pdp-qty');
+  qtyInput.value = outOfStock ? 0 : 1;
+  qtyInput.max = Math.max(1, vStock);
+  document.getElementById('pdp-stock-label').textContent = outOfStock
+    ? 'Out of stock for this option'
+    : `${vStock} pieces available`;
+  document.getElementById('pdp-spec-stock').textContent = `${vStock} available`;
+  document.getElementById('pdp-add-cart-btn').disabled = outOfStock;
+  document.getElementById('pdp-buy-now-btn').disabled = outOfStock;
+
+  document.querySelectorAll('#pdp-variants-box .pdp-var-chip').forEach((btn, i) => {
+    const active = i === idx;
+    btn.style.borderColor = active ? 'var(--primary)' : 'var(--border)';
+    btn.style.background = active ? '#f0fdf4' : '#ffffff';
+    btn.style.color = active ? 'var(--primary-deep)' : 'var(--text)';
+    btn.style.fontWeight = active ? '700' : '600';
+  });
+}
+
+function renderPdpVariantsSection(prod) {
+  const box = document.getElementById('pdp-variants-box');
+  if (!box) return;
+  const parsed = parseProductVariantsFromDesc(prod?.description || '');
+  pdpActiveVariants = parsed.variants || [];
+  pdpSelectedVariantIdx = -1;
+
+  if (!pdpActiveVariants.length) {
+    box.classList.add('hidden');
+    box.innerHTML = '';
+    return parsed.cleanDesc;
+  }
+
+  const groupLabel = parsed.groupLabel || 'Options';
+  box.classList.remove('hidden');
+  box.innerHTML = `
+    <div style="font-size:0.78rem;font-weight:700;color:var(--text-secondary);margin-bottom:0.4rem;">${escapeHtml(groupLabel)}</div>
+    <div style="display:flex;flex-wrap:wrap;gap:0.45rem;">
+      ${pdpActiveVariants.map((v, i) => `
+        <button type="button" class="pdp-var-chip secondary sm" onclick="selectPdpVariant(${i})" style="display:inline-flex;align-items:center;gap:0.35rem;border:1.5px solid var(--border);background:#fff;padding:0.35rem 0.65rem;border-radius:6px;">
+          <span>${escapeHtml(v.name)}</span>
+          <span style="color:var(--primary-dark);font-weight:700;">${formatPeso(v.price)}</span>
+          ${Number(v.stock ?? 0) <= 0 ? '<span style="color:var(--danger);font-size:0.7rem;">(Out)</span>' : ''}
+        </button>
+      `).join('')}
+    </div>
+  `;
+  return parsed.cleanDesc;
+}
+
+export function getSelectedPdpVariantPayload() {
+  if (!pdpActiveVariants.length || pdpSelectedVariantIdx < 0) return null;
+  const v = pdpActiveVariants[pdpSelectedVariantIdx];
+  if (!v) return null;
+  return {
+    variant_name: v.name,
+    price: Number(v.price),
+    cost_price: Number(v.cost_price ?? state.activePdpProduct?.cost_price ?? 0),
+    stock: Math.max(0, Number(v.stock ?? 0))
+  };
+}
 
 export function openExpandedProduct(productId) {
   const prod = state.allProducts.find(p => String(p.id) === String(productId));
@@ -88,7 +163,8 @@ export function openExpandedProduct(productId) {
   const descEl = document.getElementById('pdp-description');
   descEl.style.whiteSpace = 'pre-line';
   descEl.style.wordBreak = 'break-word';
-  descEl.textContent = prod.description || 'Fresh quality item from a verified MarketHub seller.';
+  const cleanDescription = renderPdpVariantsSection(prod);
+  descEl.textContent = cleanDescription || 'Fresh quality item from a verified MarketHub seller.';
 
   const otherShopItems = shopProducts.filter(p => String(p.id) !== String(prod.id)).slice(0, 4);
   const topPicksEl = document.getElementById('pdp-top-picks-list');
@@ -120,7 +196,8 @@ export function selectPdpThumb(el, src) {
 export function adjustPdpQty(delta) {
   if (!state.activePdpProduct) return;
   const input = document.getElementById('pdp-qty');
-  const maxStock = Math.max(1, Number(state.activePdpProduct.stock ?? 99));
+  const activeVar = getSelectedPdpVariantPayload();
+  const maxStock = Math.max(1, Number(activeVar ? activeVar.stock : (state.activePdpProduct.stock ?? 99)));
   let next = (parseInt(input.value, 10) || 1) + delta;
   if (next < 1) next = 1;
   if (next > maxStock) next = maxStock;
@@ -130,7 +207,8 @@ export function adjustPdpQty(delta) {
 export function clampPdpQty() {
   if (!state.activePdpProduct) return;
   const input = document.getElementById('pdp-qty');
-  const maxStock = Math.max(1, Number(state.activePdpProduct.stock ?? 99));
+  const activeVar = getSelectedPdpVariantPayload();
+  const maxStock = Math.max(1, Number(activeVar ? activeVar.stock : (state.activePdpProduct.stock ?? 99)));
   let val = parseInt(input.value, 10) || 1;
   if (val < 1) val = 1;
   if (val > maxStock) val = maxStock;
@@ -213,5 +291,6 @@ Object.assign(window, {
   filterByPdpCategory,
   filterByPdpShop,
   openChatFromPdp,
+  selectPdpVariant,
   setReviewStarFilter
 });
