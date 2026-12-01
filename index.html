@@ -294,6 +294,8 @@
             <span id="pdp-ship-pill" class="badge ship-free">Free Delivery</span>
           </div>
 
+          <div id="pdp-variants-box" class="hidden" style="margin:0.65rem 0 0.85rem;"></div>
+
           <div class="pdp-meta-table">
             <div class="pdp-meta-row">
               <span class="pdp-meta-label">Delivery Info</span>
@@ -594,6 +596,21 @@
                 − 10% Admin Fee (<strong id="prev-comm-fee">₱0.00</strong>)
               </span>
               <span>Net Profit / Unit: <strong id="prev-net-unit" style="font-size:0.95rem;color:var(--primary-dark);">₱0.00</strong></span>
+            </div>
+
+            <div style="margin-top:0.85rem;padding:0.85rem;border:1px dashed var(--border);border-radius:8px;background:#fafdfb;">
+              <div class="row-between" style="margin-bottom:0.5rem;flex-wrap:wrap;gap:0.45rem;">
+                <div>
+                  <strong style="font-size:0.86rem;color:var(--primary-deep);">🎛️ Product Options / Variants (Optional)</strong>
+                  <div style="font-size:0.74rem;color:var(--muted);">e.g. 1 Kilo = ₱50, 1/2 Kilo = ₱25 • or Size (S/M/L) &amp; Color. Front card keeps your main price; buyer picks option when opened.</div>
+                </div>
+                <button type="button" class="secondary sm" onclick="addProductVariantRow()">+ Add Option</button>
+              </div>
+              <div style="margin-bottom:0.55rem;max-width:280px;">
+                <label class="field-label">Option Group Label (e.g. Weight, Size, Color)</label>
+                <input type="text" id="prod-variant-group" placeholder="e.g. Pack / Size" />
+              </div>
+              <div id="prod-variants-rows" style="display:flex;flex-direction:column;gap:0.45rem;"></div>
             </div>
 
             <div style="margin-top:0.85rem;">
