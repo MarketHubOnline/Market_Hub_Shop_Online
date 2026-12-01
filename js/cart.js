@@ -4,6 +4,7 @@
 import { supabaseClient, state, PLACEHOLDER_IMG } from './config.js';
 import { escapeHtml, formatPeso, getProductImages, showToast } from './utils.js';
 import { renderCheckoutQrSellers } from './checkout.js';
+import { getSelectedPdpVariantPayload } from './productDetail.js';
 
 let cartActiveVouchers = [];
 let appliedVoucherObj = null;
@@ -65,32 +66,43 @@ export function updateCartBadge() {
   if (badge) badge.textContent = totalQty;
 }
 
-export function addToCartById(productId, qty = 1) {
+export function addToCartById(productId, qty = 1, variantOverride = null) {
   const prod = state.allProducts.find(p => String(p.id) === String(productId));
   if (!prod) return;
   if (state.currentUser && prod.seller_id === state.currentUser.id) {
     return showToast('You cannot buy your own listing.', 'warning');
   }
-  const stock = Number(prod.stock ?? 99);
+  const vName = variantOverride?.variant_name ? String(variantOverride.variant_name).trim() : '';
+  const unitPrice = variantOverride ? Number(variantOverride.price) : Number(prod.price);
+  const unitCost = variantOverride ? Number(variantOverride.cost_price ?? prod.cost_price ?? 0) : Number(prod.cost_price || 0);
+  const stock = variantOverride ? Number(variantOverride.stock ?? prod.stock ?? 99) : Number(prod.stock ?? 99);
   if (stock <= 0) return showToast('This item is out of stock.', 'error');
+
+  const displayTitle = vName ? `${prod.title} (${vName})` : prod.title;
+  const cartKey = vName ? `${prod.id}::${vName}` : String(prod.id);
 
   const isFreeShip = prod.is_free_shipping === true;
   const liveShopName = state.allSellers.find(s => s.user_id === prod.seller_id)?.shop_name || prod.shop_name || 'Verified Shop';
-  const existing = state.cart.find(c => String(c.product_id) === String(productId));
+  const existing = state.cart.find(c => (c.cart_key || String(c.product_id)) === cartKey);
   if (existing) {
     existing.qty = Math.min(stock, existing.qty + qty);
     existing.shop_name = liveShopName;
-    existing.cost_price = Number(prod.cost_price || 0);
+    existing.title = displayTitle;
+    existing.variant_name = vName;
+    existing.price = unitPrice;
+    existing.cost_price = unitCost;
     existing.is_free_shipping = isFreeShip;
     existing.shipping_fee = isFreeShip ? 0 : Number(prod.shipping_fee || 0);
   } else {
     state.cart.push({
+      cart_key: cartKey,
       product_id: prod.id,
+      variant_name: vName,
       seller_id: prod.seller_id,
       shop_name: liveShopName,
-      title: prod.title,
-      price: Number(prod.price),
-      cost_price: Number(prod.cost_price || 0),
+      title: displayTitle,
+      price: unitPrice,
+      cost_price: unitCost,
       is_free_shipping: isFreeShip,
       shipping_fee: isFreeShip ? 0 : Number(prod.shipping_fee || 0),
       image_url: getProductImages(prod)[0],
@@ -98,13 +110,14 @@ export function addToCartById(productId, qty = 1) {
     });
   }
   saveCartToStorage();
-  showToast(`Added "${prod.title}" to cart!`);
+  showToast(`Added "${displayTitle}" to cart!`);
 }
 
 export function addFromPdpToCart() {
   if (!state.activePdpProduct) return;
   const qty = parseInt(document.getElementById('pdp-qty').value, 10) || 1;
-  addToCartById(state.activePdpProduct.id, qty);
+  const v = getSelectedPdpVariantPayload();
+  addToCartById(state.activePdpProduct.id, qty, v);
 }
 
 export function quickBuyNowById(productId) {
@@ -115,7 +128,8 @@ export function quickBuyNowById(productId) {
 export function buyNowFromPdp() {
   if (!state.activePdpProduct) return;
   const qty = parseInt(document.getElementById('pdp-qty').value, 10) || 1;
-  addToCartById(state.activePdpProduct.id, qty);
+  const v = getSelectedPdpVariantPayload();
+  addToCartById(state.activePdpProduct.id, qty, v);
   openCartModal();
 }
 
