@@ -96,6 +96,43 @@ export async function clearAllNotifications() {
   showToast('Notification history cleared!');
 }
 
+export function updateChatBadge() {
+  const badge = document.getElementById('header-chat-badge');
+  if (!badge) return;
+  if (!state.currentUser) {
+    badge.textContent = '0';
+    badge.classList.add('hidden');
+    return;
+  }
+  const unreadCount = (state.chatMessages || []).filter(
+    m => m.receiver_id === state.currentUser.id && m.is_read === false
+  ).length;
+  badge.textContent = unreadCount;
+  badge.classList.toggle('hidden', unreadCount === 0);
+}
+
+async function markThreadMessagesRead(partnerId) {
+  if (!supabaseClient || !state.currentUser || !partnerId) return;
+  const hasUnread = (state.chatMessages || []).some(
+    m => m.sender_id === partnerId && m.receiver_id === state.currentUser.id && m.is_read === false
+  );
+  if (!hasUnread) return;
+
+  await supabaseClient
+    .from('messages')
+    .update({ is_read: true })
+    .eq('sender_id', partnerId)
+    .eq('receiver_id', state.currentUser.id)
+    .eq('is_read', false);
+
+  state.chatMessages = (state.chatMessages || []).map(m =>
+    (m.sender_id === partnerId && m.receiver_id === state.currentUser.id)
+      ? { ...m, is_read: true }
+      : m
+  );
+  updateChatBadge();
+}
+
 export async function loadChatMessages() {
   if (!supabaseClient || !state.currentUser) return;
   const { data } = await supabaseClient
@@ -104,8 +141,12 @@ export async function loadChatMessages() {
     .or(`sender_id.eq.${state.currentUser.id},receiver_id.eq.${state.currentUser.id}`)
     .order('created_at', { ascending: true });
   state.chatMessages = data || [];
+  updateChatBadge();
   renderChatThreads();
-  if (state.activeChatPartnerId) renderActiveChatFeed();
+  if (state.activeChatPartnerId) {
+    await markThreadMessagesRead(state.activeChatPartnerId);
+    renderActiveChatFeed();
+  }
 }
 
 export function openChatHub() {
@@ -158,9 +199,10 @@ export function renderChatThreads() {
   `).join('');
 }
 
-export function selectChatThread(partnerId, partnerName) {
+export async function selectChatThread(partnerId, partnerName) {
   state.activeChatPartnerId = partnerId;
   document.getElementById('chat-modal-title').textContent = `💬 Chat with ${partnerName}`;
+  await markThreadMessagesRead(partnerId);
   renderChatThreads();
   renderActiveChatFeed();
 }
