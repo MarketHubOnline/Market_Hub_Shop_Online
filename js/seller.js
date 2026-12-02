@@ -354,13 +354,18 @@ export async function loadSellerVouchers() {
       discLabel = `${formatPeso(v.discount_value)} OFF`;
     }
 
+    const isExpired = v.expires_at ? new Date(v.expires_at) < new Date() : false;
+    const expiryText = v.expires_at
+      ? `${new Date(v.expires_at).toLocaleDateString()}${isExpired ? ' <span class="badge" style="background:#fee2e2;color:#991b1b;">Expired</span>' : ''}`
+      : 'No Expiry';
+
     return `
       <tr>
         <td><strong style="color:var(--primary-deep);letter-spacing:0.04em;">${escapeHtml(v.code)}</strong></td>
         <td><span class="badge ${badgeClass}">${discLabel}</span></td>
         <td>${formatPeso(v.min_spend)}</td>
         <td><strong>${v.used_count || 0}</strong> / ${v.usage_limit}</td>
-        <td>${v.expires_at ? new Date(v.expires_at).toLocaleDateString() : 'No Expiry'}</td>
+        <td>${expiryText}</td>
         <td>
           <div style="display:flex;gap:0.35rem;">
             <button type="button" class="sm ${v.is_active ? 'success-btn' : 'secondary'}" onclick="toggleSellerVoucher('${escapeHtml(v.id)}', ${!v.is_active})">
