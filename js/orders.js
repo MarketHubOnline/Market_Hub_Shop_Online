@@ -1,12 +1,51 @@
 // =========================================================
 // ACCOUNT CENTER (MY PROFILE, VOUCHERS, PURCHASES & RECEIPTS)
-// ========================================================
+// =========================================================
 import { supabaseClient, state } from './config.js';
 import { escapeHtml, formatPeso, uploadCompressedImageToBucket, showToast } from './utils.js';
 import { loadMarketplaceData } from './marketplace.js';
 import { updateAuthUI } from './auth.js';
 
 let tempProfileAvatarUrl = '';
+const DELETABLE_ORDER_STATUSES = ['delivered', 'cancelled'];
+
+export function canDeleteOrderHistory(order) {
+  const st = String(order?.status || '').toLowerCase().trim();
+  return DELETABLE_ORDER_STATUSES.includes(st);
+}
+
+export async function restoreStockForOrder(order) {
+  if (!supabaseClient || !order) return;
+  if (order.stock_restored === true) return;
+
+  const items = Array.isArray(order.items) ? order.items : [];
+  for (const it of items) {
+    const qty = Math.max(0, Number(it.qty || 0));
+    if (!qty || !it.product_id) continue;
+
+    const prod = state.allProducts?.find(p => String(p.id) === String(it.product_id));
+    const currentStock = Number(prod?.stock ?? 0);
+    const currentSold = Number(prod?.sold_count ?? 0);
+
+    const nextStock = currentStock + qty;
+    const nextSold = Math.max(0, currentSold - qty);
+
+    await supabaseClient
+      .from('products')
+      .update({ stock: nextStock, sold_count: nextSold })
+      .eq('id', it.product_id);
+
+    if (prod) {
+      prod.stock = nextStock;
+      prod.sold_count = nextSold;
+    }
+  }
+
+  await supabaseClient
+    .from('orders')
+    .update({ stock_restored: true })
+    .eq('id', order.id);
+}
 
 export function openAccountTab(tabName) {
   ['profile', 'address', 'password', 'purchases', 'vouchers'].forEach(t => {
@@ -224,17 +263,37 @@ export async function loadBuyerOrders() {
 
 export function renderBuyerOrders() {
   const container = document.getElementById('buyer-orders-list');
+  if (!container) return;
+
   if (!state.buyerOrders.length) {
     container.innerHTML = `<div class="empty-state">You have no orders yet. Start shopping in the Marketplace!</div>`;
     return;
   }
 
   const steps = ['pending', 'confirmed', 'shipped', 'delivered'];
+  const deletableCount = state.buyerOrders.filter(o => canDeleteOrderHistory(o)).length;
 
-  container.innerHTML = state.buyerOrders.map(o => {
+  const historyToolbarHtml = `
+    <div class="row-between" style="margin-bottom:0.75rem;padding:0.65rem 0.9rem;background:#f8fafc;border:1px solid var(--border);border-radius:8px;gap:0.5rem;flex-wrap:wrap;">
+      <div style="font-size:0.78rem;color:var(--text-secondary);">
+        <strong>Purchase History:</strong> Pwede burahin ang <strong>Delivered</strong> at <strong>Cancelled</strong> orders upang mabawasan ang database load. Naka-lock ang ongoing orders.
+      </div>
+      <button
+        type="button"
+        class="danger-outline sm"
+        ${deletableCount === 0 ? 'disabled style="opacity:0.5;cursor:not-allowed;"' : ''}
+        onclick="clearCompletedOrCancelledPurchaseHistory()"
+      >
+        🧹 Clear History (${deletableCount})
+      </button>
+    </div>
+  `;
+
+  const ordersHtml = state.buyerOrders.map(o => {
     const isCancelled = o.status === 'cancelled';
     const curIdx = steps.indexOf(o.status);
     const itemsList = Array.isArray(o.items) ? o.items : [];
+    const canDelete = canDeleteOrderHistory(o);
 
     return `
       <div class="panel">
@@ -278,26 +337,79 @@ export function renderBuyerOrders() {
           `).join('')}
         </div>
 
-        <div class="row-between" style="margin-top:0.75rem;">
+        <div class="row-between" style="margin-top:0.75rem;gap:0.5rem;flex-wrap:wrap;">
           <div style="font-size:0.78rem;color:var(--text-secondary);">
             📍 Deliver to: <strong>${escapeHtml(o.delivery_address || '')}</strong>
           </div>
-          <div style="display:flex;gap:0.45rem;flex-wrap:wrap;">
+          <div style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center;">
             <button class="secondary sm" onclick="openReceiptModal('${escapeHtml(o.id)}', 'buyer')">🧾 View Receipt</button>
             <button class="secondary sm" onclick="openDirectChat('${escapeHtml(o.seller_id)}', '${escapeHtml(o.shop_name || 'Seller')}')">💬 Chat Seller</button>
             ${o.status === 'pending' ? `<button class="danger-outline sm" onclick="cancelBuyerOrder('${escapeHtml(o.id)}')">Cancel Order</button>` : ''}
+            ${canDelete
+              ? `<button class="danger-outline sm" onclick="deletePurchaseHistoryOrder('${escapeHtml(o.id)}')">🗑️ Delete</button>`
+              : `<button class="secondary sm" disabled title="Ongoing pa ang order—hindi pa puwedeng burahin" style="opacity:0.5;cursor:not-allowed;">🔒 Ongoing</button>`}
           </div>
         </div>
       </div>
     `;
   }).join('');
+
+  container.innerHTML = historyToolbarHtml + ordersHtml;
+}
+
+export async function deletePurchaseHistoryOrder(orderId) {
+  if (!supabaseClient || !state.currentUser || !orderId) return;
+  const order = state.buyerOrders.find(o => String(o.id) === String(orderId));
+  if (!order || !canDeleteOrderHistory(order)) {
+    return showToast('Ongoing pa ang order—hindi pa ito puwedeng burahin.', 'warning');
+  }
+  if (!confirm('Burahin ang order record na ito sa iyong purchase history?')) return;
+
+  const { error } = await supabaseClient
+    .from('orders')
+    .delete()
+    .eq('id', orderId)
+    .eq('buyer_id', state.currentUser.id)
+    .in('status', DELETABLE_ORDER_STATUSES);
+
+  if (error) return showToast(error.message || 'Hindi mabura ang order.', 'error');
+  showToast('Nabura na sa purchase history.');
+  await loadBuyerOrders();
+}
+
+export async function clearCompletedOrCancelledPurchaseHistory() {
+  if (!supabaseClient || !state.currentUser) return;
+  const deletable = state.buyerOrders.filter(o => canDeleteOrderHistory(o));
+  if (!deletable.length) {
+    return showToast('Walang Delivered o Cancelled order na puwedeng burahin.', 'warning');
+  }
+  if (!confirm(`Burahin ang ${deletable.length} Delivered/Cancelled order(s) sa iyong purchase history?`)) return;
+
+  const { error } = await supabaseClient
+    .from('orders')
+    .delete()
+    .eq('buyer_id', state.currentUser.id)
+    .in('status', DELETABLE_ORDER_STATUSES);
+
+  if (error) return showToast(error.message || 'Hindi malinis ang history.', 'error');
+  showToast('Nalinis na ang completed/cancelled purchase history.');
+  await loadBuyerOrders();
 }
 
 export async function cancelBuyerOrder(orderId) {
   if (!confirm('Cancel this pending order?')) return;
+  const orderObj = state.buyerOrders.find(o => String(o.id) === String(orderId));
+  const wasAlreadyCancelled = orderObj?.status === 'cancelled';
+
   const { error } = await supabaseClient.from('orders').update({ status: 'cancelled' }).eq('id', orderId);
   if (error) return showToast(error.message, 'error');
-  showToast('Order cancelled.');
+
+  if (!wasAlreadyCancelled && orderObj) {
+    await restoreStockForOrder(orderObj);
+    await loadMarketplaceData();
+  }
+
+  showToast('Order cancelled and stock restored.');
   await loadBuyerOrders();
 }
 
@@ -420,6 +532,8 @@ Object.assign(window, {
   loadAvailableVouchersWallet,
   copyVoucherCode,
   cancelBuyerOrder,
+  deletePurchaseHistoryOrder,
+  clearCompletedOrCancelledPurchaseHistory,
   openReviewModal,
   closeReviewModal,
   selectReviewStars,
