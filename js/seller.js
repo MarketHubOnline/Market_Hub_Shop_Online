@@ -12,6 +12,14 @@ import {
 import { openAuthModal, loadUserSession } from './auth.js';
 import { loadMarketplaceData } from './marketplace.js';
 
+function getLocalDateKey(dateInput) {
+  return new Date(dateInput).toLocaleDateString('en-CA');
+}
+
+function getLocalMonthKey(dateInput) {
+  return getLocalDateKey(dateInput).slice(0, 7);
+}
+
 export function openSellerApplyModal() {
   if (!state.currentUser) return openAuthModal('signin');
 
@@ -37,10 +45,14 @@ export function openSellerApplyModal() {
         <strong>❌ Your Previous Application Was Rejected</strong><br/>
         Your shop application for <strong>"${escapeHtml(rec.shop_name)}"</strong> was not approved by the admin. You may update your shop details below and submit a new application.
       `;
-      document.getElementById('apply-shop-name').value = rec.shop_name || '';
-      document.getElementById('apply-shop-phone').value = rec.phone || '';
-      document.getElementById('apply-shop-location').value = rec.location || '';
-      document.getElementById('apply-shop-desc').value = rec.description || '';
+      const nameEl = document.getElementById('apply-shop-name');
+      const phoneEl = document.getElementById('apply-shop-phone');
+      const locEl = document.getElementById('apply-shop-location');
+      const descEl = document.getElementById('apply-shop-desc');
+      if (nameEl) nameEl.value = rec.shop_name || '';
+      if (phoneEl) phoneEl.value = rec.phone || '';
+      if (locEl) locEl.value = rec.location || '';
+      if (descEl) descEl.value = rec.description || '';
       if (submitBtn) submitBtn.textContent = 'Re-submit Seller Application';
     } else if (rec.status === 'suspended') {
       banner.classList.remove('hidden');
@@ -61,19 +73,23 @@ export function openSellerApplyModal() {
         <strong>⏳ Application Under Review</strong><br/>
         Your application for <strong>"${escapeHtml(rec.shop_name)}"</strong> is currently awaiting admin approval.
       `;
-      document.getElementById('apply-shop-name').value = rec.shop_name || '';
-      document.getElementById('apply-shop-phone').value = rec.phone || '';
-      document.getElementById('apply-shop-location').value = rec.location || '';
-      document.getElementById('apply-shop-desc').value = rec.description || '';
+      const nameEl = document.getElementById('apply-shop-name');
+      const phoneEl = document.getElementById('apply-shop-phone');
+      const locEl = document.getElementById('apply-shop-location');
+      const descEl = document.getElementById('apply-shop-desc');
+      if (nameEl) nameEl.value = rec.shop_name || '';
+      if (phoneEl) phoneEl.value = rec.phone || '';
+      if (locEl) locEl.value = rec.location || '';
+      if (descEl) descEl.value = rec.description || '';
       if (submitBtn) submitBtn.textContent = 'Update Pending Application';
     }
   }
 
-  document.getElementById('seller-apply-modal').classList.remove('hidden');
+  document.getElementById('seller-apply-modal')?.classList.remove('hidden');
 }
 
 export function closeSellerApplyModal() {
-  document.getElementById('seller-apply-modal').classList.add('hidden');
+  document.getElementById('seller-apply-modal')?.classList.add('hidden');
 }
 
 export async function submitSellerApplication(e) {
@@ -82,10 +98,10 @@ export async function submitSellerApplication(e) {
 
   const payload = {
     user_id: state.currentUser.id,
-    shop_name: document.getElementById('apply-shop-name').value.trim(),
-    phone: document.getElementById('apply-shop-phone').value.trim(),
-    location: document.getElementById('apply-shop-location').value.trim(),
-    description: document.getElementById('apply-shop-desc').value.trim(),
+    shop_name: document.getElementById('apply-shop-name')?.value.trim() || '',
+    phone: document.getElementById('apply-shop-phone')?.value.trim() || '',
+    location: document.getElementById('apply-shop-location')?.value.trim() || '',
+    description: document.getElementById('apply-shop-desc')?.value.trim() || '',
     status: 'pending'
   };
 
@@ -110,23 +126,30 @@ export function switchSellerTab(tab) {
 export async function loadSellerDashboard() {
   if (!supabaseClient || !state.currentUser) return;
 
-  const [{ data: sRec }, { data: sOrders }] = await Promise.all([
-    supabaseClient.from('sellers').select('*').eq('user_id', state.currentUser.id).maybeSingle(),
-    supabaseClient.from('orders').select('*').eq('seller_id', state.currentUser.id).order('created_at', { ascending: false })
-  ]);
+  const [{ data: sRec }, { data: sOrders }] = await Promise.all([    supabaseClient.from('sellers').select('*').eq('user_id', state.currentUser.id).maybeSingle(),    supabaseClient.from('orders').select('*').eq('seller_id', state.currentUser.id).order('created_at', { ascending: false })  ]);
 
   state.currentSellerRecord = sRec || state.currentSellerRecord;
   state.sellerOrders = sOrders || [];
 
   if (state.currentSellerRecord) {
-    document.getElementById('seller-shop-subtitle').textContent = `${state.currentSellerRecord.shop_name} • ${state.currentSellerRecord.location || ''}`;
-    document.getElementById('ship-shop-name').value = state.currentSellerRecord.shop_name || '';
-    document.getElementById('ship-shop-phone').value = state.currentSellerRecord.phone || '';
-    document.getElementById('ship-shop-location').value = state.currentSellerRecord.location || '';
+    const subEl = document.getElementById('seller-shop-subtitle');
+    if (subEl) {
+      subEl.textContent = `${state.currentSellerRecord.shop_name} • ${state.currentSellerRecord.location || ''}`;
+    }
+    const shipNameEl = document.getElementById('ship-shop-name');
+    const shipPhoneEl = document.getElementById('ship-shop-phone');
+    const shipLocEl = document.getElementById('ship-shop-location');
     const descEl = document.getElementById('ship-shop-desc');
+    const defFeeEl = document.getElementById('ship-default-fee');
+    const qrAccEl = document.getElementById('ship-qr-account');
+
+    if (shipNameEl) shipNameEl.value = state.currentSellerRecord.shop_name || '';
+    if (shipPhoneEl) shipPhoneEl.value = state.currentSellerRecord.phone || '';
+    if (shipLocEl) shipLocEl.value = state.currentSellerRecord.location || '';
     if (descEl) descEl.value = state.currentSellerRecord.description || '';
-    document.getElementById('ship-default-fee').value = Number(state.currentSellerRecord.default_shipping_fee || 0);
-    document.getElementById('ship-qr-account').value = state.currentSellerRecord.qr_account_info || '';
+    if (defFeeEl) defFeeEl.value = Number(state.currentSellerRecord.default_shipping_fee || 0);
+    if (qrAccEl) qrAccEl.value = state.currentSellerRecord.qr_account_info || '';
+
     state.tempBarangayRules = Array.isArray(state.currentSellerRecord.barangay_rates) ? [...state.currentSellerRecord.barangay_rates] : [];
     state.tempSellerQrUrl = state.currentSellerRecord.qr_image_url || '';
     state.tempShopLogoUrl = state.currentSellerRecord.shop_logo || '';
@@ -136,10 +159,15 @@ export async function loadSellerDashboard() {
   }
 
   const myProds = state.allProducts.filter(p => p.seller_id === state.currentUser.id);
-  document.getElementById('seller-kpi-pending').textContent = state.sellerOrders.filter(o => o.status === 'pending').length;
-  document.getElementById('seller-kpi-active').textContent = state.sellerOrders.filter(o => ['confirmed', 'shipped'].includes(o.status)).length;
-  document.getElementById('seller-kpi-delivered').textContent = state.sellerOrders.filter(o => o.status === 'delivered').length;
-  document.getElementById('seller-kpi-listings').textContent = myProds.length;
+  const kpiPending = document.getElementById('seller-kpi-pending');
+  const kpiActive = document.getElementById('seller-kpi-active');
+  const kpiDelivered = document.getElementById('seller-kpi-delivered');
+  const kpiListings = document.getElementById('seller-kpi-listings');
+
+  if (kpiPending) kpiPending.textContent = state.sellerOrders.filter(o => o.status === 'pending').length;
+  if (kpiActive) kpiActive.textContent = state.sellerOrders.filter(o => ['confirmed', 'shipped'].includes(o.status)).length;
+  if (kpiDelivered) kpiDelivered.textContent = state.sellerOrders.filter(o => o.status === 'delivered').length;
+  if (kpiListings) kpiListings.textContent = myProds.length;
 
   renderSellerOrders();
   renderSellerProductsTable();
@@ -148,8 +176,10 @@ export async function loadSellerDashboard() {
 }
 
 export function renderSellerOrders() {
-  const filter = document.getElementById('seller-order-status-filter').value;
+  const filter = document.getElementById('seller-order-status-filter')?.value || 'all';
   const list = document.getElementById('seller-orders-list');
+  if (!list) return;
+
   const filtered = filter === 'all' ? state.sellerOrders : state.sellerOrders.filter(o => o.status === filter);
 
   if (!filtered.length) {
@@ -194,7 +224,7 @@ export function renderSellerOrders() {
               ? `<button class="success-btn sm" onclick="verifyQrPayment('${escapeHtml(o.id)}')">✓ Verify QR Payment</button>`
               : ''}
             <button class="secondary sm" onclick="openReceiptModal('${escapeHtml(o.id)}', 'seller')">🧾 Delivery Receipt</button>
-            <button class="secondary sm" onclick="openDirectChat('${escapeHtml(o.buyer_id)}', '${escapeHtml(o.buyer_name)}')">💬 Chat Buyer</button>
+            <button class="secondary sm" data-chat-buyer-id="${escapeHtml(o.buyer_id || '')}" data-chat-buyer-name="${escapeHtml(o.buyer_name || 'Buyer')}" onclick="openDirectChat(this.dataset.chatBuyerId, this.dataset.chatBuyerName)">💬 Chat Buyer</button>
           </div>
           <div style="display:flex;gap:0.4rem;align-items:center;">
             <select onchange="updateSellerOrderStatus('${escapeHtml(o.id)}', this.value)" style="width:auto;padding:0.32rem 0.55rem;font-size:0.78rem;">
@@ -320,12 +350,12 @@ export async function createSellerVoucher(e) {
   e.preventDefault();
   if (!supabaseClient || !state.currentUser) return;
 
-  const code = document.getElementById('voucher-code-input').value.trim().toUpperCase().replace(/\s+/g, '');
-  const discountType = document.getElementById('voucher-type-select').value;
-  const discountValue = Number(document.getElementById('voucher-value-input').value || 0);
-  const minSpend = Number(document.getElementById('voucher-min-spend').value || 0);
-  const usageLimit = parseInt(document.getElementById('voucher-usage-limit').value, 10) || 50;
-  const expiryDate = document.getElementById('voucher-expiry-date').value;
+  const code = document.getElementById('voucher-code-input')?.value.trim().toUpperCase().replace(/\s+/g, '') || '';
+  const discountType = document.getElementById('voucher-type-select')?.value || 'fixed';
+  const discountValue = Number(document.getElementById('voucher-value-input')?.value || 0);
+  const minSpend = Number(document.getElementById('voucher-min-spend')?.value || 0);
+  const usageLimit = parseInt(document.getElementById('voucher-usage-limit')?.value, 10) || 50;
+  const expiryDate = document.getElementById('voucher-expiry-date')?.value || '';
 
   if (!code) return showToast('Enter a valid voucher code.', 'warning');
   if (discountType !== 'free_shipping' && discountValue <= 0) {
@@ -387,7 +417,7 @@ export function handleIncomePeriodChange() {
 
   if (period === 'custom') {
     if (dateInput && !dateInput.value) {
-      dateInput.value = new Date().toISOString().slice(0, 10);
+      dateInput.value = getLocalDateKey(new Date());
     }
   }
   renderSellerIncomeAnalytics();
@@ -407,24 +437,24 @@ export function setIncomeGroupMode(mode) {
 function filterOrdersBySelectedPeriod(orders) {
   const period = document.getElementById('income-period-filter')?.value || 'all';
   const now = new Date();
-  const todayStr = now.toLocaleDateString('en-CA');
+  const todayStr = getLocalDateKey(now);
   const currentMonthStr = todayStr.slice(0, 7);
 
   if (period === 'today') {
-    return orders.filter(o => new Date(o.created_at).toLocaleDateString('en-CA') === todayStr);
+    return orders.filter(o => getLocalDateKey(o.created_at) === todayStr);
   }
   if (period === '7days') {
     const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
     return orders.filter(o => new Date(o.created_at) >= sevenDaysAgo);
   }
   if (period === 'month') {
-    return orders.filter(o => new Date(o.created_at).toLocaleDateString('en-CA').startsWith(currentMonthStr));
+    return orders.filter(o => getLocalDateKey(o.created_at).startsWith(currentMonthStr));
   }
   if (period === 'custom') {
     const customDate = document.getElementById('income-custom-date')?.value;
     const customMonth = document.getElementById('income-custom-month')?.value;
     return orders.filter(o => {
-      const dStr = new Date(o.created_at).toLocaleDateString('en-CA');
+      const dStr = getLocalDateKey(o.created_at);
       if (customDate) return dStr === customDate;
       if (customMonth) return dStr.startsWith(customMonth);
       return true;
@@ -540,8 +570,8 @@ export function renderSellerIncomeAnalytics() {
       ? dObj.toLocaleDateString('en-US', { year: 'numeric', month: 'long' })
       : dObj.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
     const sortStamp = incomeGroupMode === 'monthly'
-      ? dObj.toISOString().slice(0, 7)
-      : dObj.toISOString().slice(0, 10);
+      ? getLocalMonthKey(dObj)
+      : getLocalDateKey(dObj);
 
     if (!periodSummaryMap.has(periodKey)) {
       periodSummaryMap.set(periodKey, {
@@ -585,23 +615,28 @@ export function renderSellerIncomeAnalytics() {
 
   const grossCollectedFromBuyers = totalProductSales + totalRiderShipping;
 
-  document.getElementById('inc-kpi-seller-payout').textContent = formatPeso(totalSellerPayout);
-  document.getElementById('inc-kpi-capital').textContent = formatPeso(totalCapitalCost);
-  document.getElementById('inc-kpi-net-tubo').textContent = formatPeso(totalNetProfit);
-  document.getElementById('inc-kpi-commission').textContent = '-' + formatPeso(totalAdminFee);
-  document.getElementById('inc-kpi-shipping').textContent = formatPeso(totalRiderShipping);
+  const setText = (id, val) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = val;
+  };
 
-  document.getElementById('ledger-product-sales').textContent = formatPeso(totalProductSales);
-  document.getElementById('ledger-commission-deduct').textContent = '-' + formatPeso(totalAdminFee);
-  document.getElementById('ledger-seller-payout').textContent = formatPeso(totalSellerPayout);
-  document.getElementById('ledger-capital-cost').textContent = formatPeso(totalCapitalCost);
-  document.getElementById('ledger-net-tubo').textContent = formatPeso(totalNetProfit);
-  document.getElementById('ledger-shipping-sales').textContent = formatPeso(totalRiderShipping);
-  document.getElementById('ledger-gross-total').textContent = formatPeso(grossCollectedFromBuyers);
-  document.getElementById('ledger-delivered-payout').textContent = formatPeso(deliveredPayout);
-  document.getElementById('ledger-delivered-net').textContent = formatPeso(deliveredNetProfit);
-  document.getElementById('ledger-pending-payout').textContent = formatPeso(pendingPayout);
-  document.getElementById('ledger-pending-net').textContent = formatPeso(pendingNetProfit);
+  setText('inc-kpi-seller-payout', formatPeso(totalSellerPayout));
+  setText('inc-kpi-capital', formatPeso(totalCapitalCost));
+  setText('inc-kpi-net-tubo', formatPeso(totalNetProfit));
+  setText('inc-kpi-commission', '-' + formatPeso(totalAdminFee));
+  setText('inc-kpi-shipping', formatPeso(totalRiderShipping));
+
+  setText('ledger-product-sales', formatPeso(totalProductSales));
+  setText('ledger-commission-deduct', '-' + formatPeso(totalAdminFee));
+  setText('ledger-seller-payout', formatPeso(totalSellerPayout));
+  setText('ledger-capital-cost', formatPeso(totalCapitalCost));
+  setText('ledger-net-tubo', formatPeso(totalNetProfit));
+  setText('ledger-shipping-sales', formatPeso(totalRiderShipping));
+  setText('ledger-gross-total', formatPeso(grossCollectedFromBuyers));
+  setText('ledger-delivered-payout', formatPeso(deliveredPayout));
+  setText('ledger-delivered-net', formatPeso(deliveredNetProfit));
+  setText('ledger-pending-payout', formatPeso(pendingPayout));
+  setText('ledger-pending-net', formatPeso(pendingNetProfit));
 
   const ctx = document.getElementById('seller-income-pie-chart');
   if (ctx && window.Chart) {
@@ -629,68 +664,74 @@ export function renderSellerIncomeAnalytics() {
   }
 
   const periodTbody = document.getElementById('seller-period-summary-tbody');
-  const sortedPeriods = Array.from(periodSummaryMap.values()).sort((a, b) => b.sortStamp.localeCompare(a.sortStamp));
+  if (periodTbody) {
+    const sortedPeriods = Array.from(periodSummaryMap.values()).sort((a, b) => b.sortStamp.localeCompare(a.sortStamp));
 
-  if (!sortedPeriods.length) {
-    periodTbody.innerHTML = `<tr><td colspan="8" style="text-align:center;color:var(--muted);">No sales recorded for the selected date or month.</td></tr>`;
-  } else {
-    periodTbody.innerHTML = sortedPeriods.map(row => {
-      const topEntry = Object.entries(row.itemQtyMap).sort((a, b) => b[1] - a[1])[0];
-      const topProdLabel = topEntry ? `${escapeHtml(topEntry[0])} (${topEntry[1]} sold)` : '—';
-      return `
-        <tr>
-          <td><strong>${escapeHtml(row.label)}</strong></td>
-          <td>${row.orderCount}</td>
-          <td><span class="badge ship-free">🔥 ${topProdLabel}</span></td>
-          <td style="color:#475569;">${formatPeso(row.capital)}</td>
-          <td style="color:${row.netProfit >= 0 ? 'var(--primary-dark)' : 'var(--danger)'};font-weight:700;">${formatPeso(row.netProfit)}</td>
-          <td style="color:var(--danger);">-${formatPeso(row.adminFee)}</td>
-          <td style="background:#f0fdf4;color:var(--primary-deep);font-weight:800;">${formatPeso(row.sellerPayout)}</td>
-          <td style="color:#0284c7;font-weight:600;">${formatPeso(row.riderShipping)}</td>
-        </tr>
-      `;
-    }).join('');
+    if (!sortedPeriods.length) {
+      periodTbody.innerHTML = `<tr><td colspan="8" style="text-align:center;color:var(--muted);">No sales recorded for the selected date or month.</td></tr>`;
+    } else {
+      periodTbody.innerHTML = sortedPeriods.map(row => {
+        const topEntry = Object.entries(row.itemQtyMap).sort((a, b) => b[1] - a[1])[0];
+        const topProdLabel = topEntry ? `${escapeHtml(topEntry[0])} (${topEntry[1]} sold)` : '—';
+        return `
+          <tr>
+            <td><strong>${escapeHtml(row.label)}</strong></td>
+            <td>${row.orderCount}</td>
+            <td><span class="badge ship-free">🔥 ${topProdLabel}</span></td>
+            <td style="color:#475569;">${formatPeso(row.capital)}</td>
+            <td style="color:${row.netProfit >= 0 ? 'var(--primary-dark)' : 'var(--danger)'};font-weight:700;">${formatPeso(row.netProfit)}</td>
+            <td style="color:var(--danger);">-${formatPeso(row.adminFee)}</td>
+            <td style="background:#f0fdf4;color:var(--primary-deep);font-weight:800;">${formatPeso(row.sellerPayout)}</td>
+            <td style="color:#0284c7;font-weight:600;">${formatPeso(row.riderShipping)}</td>
+          </tr>
+        `;
+      }).join('');
+    }
   }
 
   const rateTbody = document.getElementById('seller-product-rate-tbody');
-  const rankedProducts = Array.from(productPerfMap.values()).sort((a, b) => b.unitsSold - a.unitsSold || b.netProfit - a.netProfit);
+  if (rateTbody) {
+    const rankedProducts = Array.from(productPerfMap.values()).sort((a, b) => b.unitsSold - a.unitsSold || b.netProfit - a.netProfit);
 
-  if (!rankedProducts.length) {
-    rateTbody.innerHTML = `<tr><td colspan="9" style="text-align:center;color:var(--muted);">No products or sales data available yet.</td></tr>`;
-  } else {
-    rateTbody.innerHTML = rankedProducts.map((p, idx) => {
-      const rankBadge = idx === 0 && p.unitsSold > 0
-        ? '<span class="badge seller">🥇 #1 Best Seller</span>'
-        : idx === 1 && p.unitsSold > 0
-          ? '<span class="badge">🥈 #2</span>'
-          : idx === 2 && p.unitsSold > 0
-            ? '<span class="badge">🥉 #3</span>'
-            : `#${idx + 1}`;
-      const starDisplay = p.ratingCount > 0
-        ? `<strong style="color:#d97706;">${p.ratingAvg.toFixed(1)} ★</strong> <span style="font-size:0.72rem;color:var(--muted);">(${p.ratingCount})</span>`
-        : `<span style="font-size:0.74rem;color:var(--muted);">No ratings</span>`;
+    if (!rankedProducts.length) {
+      rateTbody.innerHTML = `<tr><td colspan="9" style="text-align:center;color:var(--muted);">No products or sales data available yet.</td></tr>`;
+    } else {
+      rateTbody.innerHTML = rankedProducts.map((p, idx) => {
+        const rankBadge = idx === 0 && p.unitsSold > 0
+          ? '<span class="badge seller">🥇 #1 Best Seller</span>'
+          : idx === 1 && p.unitsSold > 0
+            ? '<span class="badge">🥈 #2</span>'
+            : idx === 2 && p.unitsSold > 0
+              ? '<span class="badge">🥉 #3</span>'
+              : `#${idx + 1}`;
+        const starDisplay = p.ratingCount > 0
+          ? `<strong style="color:#d97706;">${p.ratingAvg.toFixed(1)} ★</strong> <span style="font-size:0.72rem;color:var(--muted);">(${p.ratingCount})</span>`
+          : `<span style="font-size:0.74rem;color:var(--muted);">No ratings</span>`;
 
-      return `
-        <tr>
-          <td>${rankBadge}</td>
-          <td><strong>${escapeHtml(p.title)}</strong></td>
-          <td>${starDisplay}</td>
-          <td><strong>${p.unitsSold}</strong> sold</td>
-          <td>${formatPeso(p.productSales)}</td>
-          <td style="color:#475569;">${formatPeso(p.totalCapital)}</td>
-          <td style="color:var(--danger);">-${formatPeso(p.adminFee)}</td>
-          <td style="color:${p.netProfit >= 0 ? 'var(--primary-dark)' : 'var(--danger)'};font-weight:700;">${formatPeso(p.netProfit)}</td>
-          <td style="background:#f0fdf4;color:var(--primary-deep);font-weight:800;">${formatPeso(p.sellerPayout)}</td>
-        </tr>
-      `;
-    }).join('');
+        return `
+          <tr>
+            <td>${rankBadge}</td>
+            <td><strong>${escapeHtml(p.title)}</strong></td>
+            <td>${starDisplay}</td>
+            <td><strong>${p.unitsSold}</strong> sold</td>
+            <td>${formatPeso(p.productSales)}</td>
+            <td style="color:#475569;">${formatPeso(p.totalCapital)}</td>
+            <td style="color:var(--danger);">-${formatPeso(p.adminFee)}</td>
+            <td style="color:${p.netProfit >= 0 ? 'var(--primary-dark)' : 'var(--danger)'};font-weight:700;">${formatPeso(p.netProfit)}</td>
+            <td style="background:#f0fdf4;color:var(--primary-deep);font-weight:800;">${formatPeso(p.sellerPayout)}</td>
+          </tr>
+        `;
+      }).join('');
+    }
   }
 
   const tbody = document.getElementById('seller-income-table-body');
-  if (!orderRowsHtml.length) {
-    tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;color:var(--muted);">No orders found for the selected filter.</td></tr>`;
-  } else {
-    tbody.innerHTML = orderRowsHtml.join('');
+  if (tbody) {
+    if (!orderRowsHtml.length) {
+      tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;color:var(--muted);">No orders found for the selected filter.</td></tr>`;
+    } else {
+      tbody.innerHTML = orderRowsHtml.join('');
+    }
   }
 }
 
@@ -698,9 +739,11 @@ export function renderSellerIncomeAnalytics() {
 // PRODUCT POST, CAPITAL/PROFIT CALCULATOR, STOCKS & FREE SHIP
 // =========================================================
 export function toggleProductShippingFeeInput() {
-  const isFree = document.getElementById('prod-is-free-ship').value === 'true';
+  const isFree = document.getElementById('prod-is-free-ship')?.value === 'true';
   const feeInput = document.getElementById('prod-shipping-fee');
   const feeWrap = document.getElementById('prod-shipping-fee-wrap');
+  if (!feeInput || !feeWrap) return;
+
   if (isFree) {
     feeInput.value = 0;
     feeInput.disabled = true;
@@ -712,23 +755,27 @@ export function toggleProductShippingFeeInput() {
 }
 
 export function updateProductProfitPreview() {
-  const price = Number(document.getElementById('prod-price').value || 0);
+  const price = Number(document.getElementById('prod-price')?.value || 0);
   const cost = Number(document.getElementById('prod-cost-price')?.value || 0);
   const comm = price * COMMISSION_RATE;
   const netProfit = price - cost - comm;
 
-  document.getElementById('prev-sell-price').textContent = formatPeso(price);
-  if (document.getElementById('prev-cost-price')) {
-    document.getElementById('prev-cost-price').textContent = formatPeso(cost);
-  }
-  document.getElementById('prev-comm-fee').textContent = formatPeso(comm);
+  const sellEl = document.getElementById('prev-sell-price');
+  const costEl = document.getElementById('prev-cost-price');
+  const commEl = document.getElementById('prev-comm-fee');
   const netEl = document.getElementById('prev-net-unit');
-  netEl.textContent = formatPeso(netProfit);
-  netEl.style.color = netProfit >= 0 ? 'var(--primary-dark)' : 'var(--danger)';
+
+  if (sellEl) sellEl.textContent = formatPeso(price);
+  if (costEl) costEl.textContent = formatPeso(cost);
+  if (commEl) commEl.textContent = formatPeso(comm);
+  if (netEl) {
+    netEl.textContent = formatPeso(netProfit);
+    netEl.style.color = netProfit >= 0 ? 'var(--primary-dark)' : 'var(--danger)';
+  }
 }
 
 export function triggerSlotFile(slotIdx) {
-  document.getElementById(`slot-file-${slotIdx}`).click();
+  document.getElementById(`slot-file-${slotIdx}`)?.click();
 }
 
 export async function handleSlotFileChange(slotIdx, event) {
@@ -747,9 +794,10 @@ export async function handleSlotFileChange(slotIdx, event) {
 }
 
 export function removePhotoSlot(slotIdx, event) {
-  event.stopPropagation();
+  event?.stopPropagation();
   state.productPhotoSlots[slotIdx] = null;
-  document.getElementById(`slot-file-${slotIdx}`).value = '';
+  const fileEl = document.getElementById(`slot-file-${slotIdx}`);
+  if (fileEl) fileEl.value = '';
   refreshPhotoSlotsUI();
 }
 
@@ -760,14 +808,13 @@ export function refreshPhotoSlotsUI() {
     const rmBtn = document.getElementById(`slot-remove-${idx}`);
     const phEl = document.getElementById(`slot-placeholder-${idx}`);
     if (val) {
-      imgEl.src = val;
-      imgEl.classList.remove('hidden');
-      rmBtn.classList.remove('hidden');
-      phEl.classList.add('hidden');
+      if (imgEl) { imgEl.src = val; imgEl.classList.remove('hidden'); }
+      rmBtn?.classList.remove('hidden');
+      phEl?.classList.add('hidden');
     } else {
-      imgEl.classList.add('hidden');
-      rmBtn.classList.add('hidden');
-      phEl.classList.remove('hidden');
+      imgEl?.classList.add('hidden');
+      rmBtn?.classList.add('hidden');
+      phEl?.classList.remove('hidden');
     }
   });
 }
@@ -865,10 +912,10 @@ export async function saveProduct(e) {
   e.preventDefault();
   if (!supabaseClient || !state.currentUser) return;
 
-  const editId = document.getElementById('edit-product-id').value;
+  const editId = document.getElementById('edit-product-id')?.value || '';
   const validPhotos = state.productPhotoSlots.filter(Boolean);
-  const isFreeShip = document.getElementById('prod-is-free-ship').value === 'true';
-  const shipFeeVal = isFreeShip ? 0 : Number(document.getElementById('prod-shipping-fee').value || 0);
+  const isFreeShip = document.getElementById('prod-is-free-ship')?.value === 'true';
+  const shipFeeVal = isFreeShip ? 0 : Number(document.getElementById('prod-shipping-fee')?.value || 0);
 
   const payload = {
     seller_id: state.currentUser.id,
@@ -876,18 +923,18 @@ export async function saveProduct(e) {
       state.currentSellerRecord?.shop_name ||
       document.getElementById('ship-shop-name')?.value.trim() ||
       'Verified Shop',
-    title: document.getElementById('prod-title').value.trim(),
-    category: document.getElementById('prod-category').value,
-    cost_price: Number(document.getElementById('prod-cost-price').value || 0),
-    price: Number(document.getElementById('prod-price').value),
-    stock: parseInt(document.getElementById('prod-stock').value, 10) || 0,
-    delivery_area: document.getElementById('prod-area').value.trim() || state.currentSellerRecord?.location || 'All Areas',
+    title: document.getElementById('prod-title')?.value.trim() || '',
+    category: document.getElementById('prod-category')?.value || CATEGORIES[1],
+    cost_price: Number(document.getElementById('prod-cost-price')?.value || 0),
+    price: Number(document.getElementById('prod-price')?.value || 0),
+    stock: parseInt(document.getElementById('prod-stock')?.value, 10) || 0,
+    delivery_area: document.getElementById('prod-area')?.value.trim() || state.currentSellerRecord?.location || 'All Areas',
     is_free_shipping: isFreeShip,
     shipping_fee: shipFeeVal,
     description: (() => {
       const { groupLabel, variants } = collectVariantsFromUI();
       return buildDescriptionWithVariants(
-        document.getElementById('prod-desc').value.trim(),
+        document.getElementById('prod-desc')?.value.trim() || '',
         groupLabel,
         variants
       );
@@ -897,7 +944,7 @@ export async function saveProduct(e) {
   };
 
   const btn = document.getElementById('save-product-btn');
-  btn.disabled = true;
+  if (btn) btn.disabled = true;
 
   try {
     if (editId) {
@@ -916,7 +963,7 @@ export async function saveProduct(e) {
   } catch (err) {
     showToast(err.message || 'Failed to save product', 'error');
   } finally {
-    btn.disabled = false;
+    if (btn) btn.disabled = false;
   }
 }
 
@@ -926,21 +973,26 @@ export function editSellerProduct(productId) {
 
   switchSellerTab('products');
 
-  document.getElementById('edit-product-id').value = prod.id;
-  document.getElementById('prod-title').value = prod.title || '';
-  document.getElementById('prod-category').value = prod.category || CATEGORIES[1];
-  document.getElementById('prod-cost-price').value = prod.cost_price ?? 0;
-  document.getElementById('prod-price').value = prod.price || '';
-  document.getElementById('prod-stock').value = prod.stock ?? 0;
-  document.getElementById('prod-area').value = prod.delivery_area || '';
+  const setVal = (id, v) => {
+    const el = document.getElementById(id);
+    if (el) el.value = v;
+  };
+
+  setVal('edit-product-id', prod.id);
+  setVal('prod-title', prod.title || '');
+  setVal('prod-category', prod.category || CATEGORIES[1]);
+  setVal('prod-cost-price', prod.cost_price ?? 0);
+  setVal('prod-price', prod.price || '');
+  setVal('prod-stock', prod.stock ?? 0);
+  setVal('prod-area', prod.delivery_area || '');
 
   const isFree = prod.is_free_shipping === true || Number(prod.shipping_fee || 0) === 0;
-  document.getElementById('prod-is-free-ship').value = isFree ? 'true' : 'false';
-  document.getElementById('prod-shipping-fee').value = isFree ? 0 : (prod.shipping_fee ?? 0);
+  setVal('prod-is-free-ship', isFree ? 'true' : 'false');
+  setVal('prod-shipping-fee', isFree ? 0 : (prod.shipping_fee ?? 0));
   toggleProductShippingFeeInput();
 
   const { cleanDesc, groupLabel, variants } = parseProductVariantsFromDesc(prod.description || '');
-  document.getElementById('prod-desc').value = cleanDesc;
+  setVal('prod-desc', cleanDesc);
   renderVariantRowsUI(variants, groupLabel);
 
   const rawImgs = [];
@@ -950,25 +1002,38 @@ export function editSellerProduct(productId) {
   refreshPhotoSlotsUI();
   updateProductProfitPreview();
 
-  document.getElementById('product-form-heading').textContent = '✏️ Edit Product Listing';
-  document.getElementById('cancel-edit-btn').classList.remove('hidden');
-  document.getElementById('save-product-btn').textContent = '💾 Update Product';
+  const headingEl = document.getElementById('product-form-heading');
+  const cancelBtn = document.getElementById('cancel-edit-btn');
+  const saveBtn = document.getElementById('save-product-btn');
+  if (headingEl) headingEl.textContent = '✏️ Edit Product Listing';
+  cancelBtn?.classList.remove('hidden');
+  if (saveBtn) saveBtn.textContent = '💾 Update Product';
   document.getElementById('seller-product-form-panel')?.scrollIntoView({ behavior: 'smooth' });
 }
 
 export function resetProductForm() {
-  document.getElementById('product-form').reset();
+  document.getElementById('product-form')?.reset();
   renderVariantRowsUI([], '');
-  document.getElementById('edit-product-id').value = '';
-  document.getElementById('prod-cost-price').value = 0;
-  document.getElementById('prod-is-free-ship').value = 'false';
+
+  const setVal = (id, v) => {
+    const el = document.getElementById(id);
+    if (el) el.value = v;
+  };
+
+  setVal('edit-product-id', '');
+  setVal('prod-cost-price', 0);
+  setVal('prod-is-free-ship', 'false');
   toggleProductShippingFeeInput();
   state.productPhotoSlots = [null, null];
   refreshPhotoSlotsUI();
   updateProductProfitPreview();
-  document.getElementById('product-form-heading').textContent = '➕ Post New Product';
-  document.getElementById('cancel-edit-btn').classList.add('hidden');
-  document.getElementById('save-product-btn').textContent = '💾 Save & Publish Product';
+
+  const headingEl = document.getElementById('product-form-heading');
+  const cancelBtn = document.getElementById('cancel-edit-btn');
+  const saveBtn = document.getElementById('save-product-btn');
+  if (headingEl) headingEl.textContent = '➕ Post New Product';
+  cancelBtn?.classList.add('hidden');
+  if (saveBtn) saveBtn.textContent = '💾 Save & Publish Product';
 }
 
 export async function adjustProductStock(productId, delta) {
@@ -1115,6 +1180,8 @@ export function renderSellerProductsTable() {
 export function addBarangayRate() {
   const nameEl = document.getElementById('new-brgy-name');
   const feeEl = document.getElementById('new-brgy-fee');
+  if (!nameEl || !feeEl) return;
+
   const name = nameEl.value.trim();
   const fee = Number(feeEl.value || 0);
   if (!name) return showToast('Enter a barangay or town name.', 'warning');
@@ -1135,6 +1202,8 @@ export function removeBarangayRate(idx) {
 
 export function renderBarangayRules() {
   const box = document.getElementById('brgy-rules-list');
+  if (!box) return;
+
   if (!state.tempBarangayRules.length) {
     box.innerHTML = `<div style="font-size:0.78rem;color:var(--muted);">No custom barangay rates added yet.</div>`;
     return;
@@ -1204,13 +1273,16 @@ export async function handleSellerQrUpload(event) {
 
 export function clearSellerQrImage() {
   state.tempSellerQrUrl = '';
-  document.getElementById('ship-qr-file').value = '';
+  const qrInput = document.getElementById('ship-qr-file');
+  if (qrInput) qrInput.value = '';
   renderSellerQrPreview();
 }
 
 export function renderSellerQrPreview() {
   const wrap = document.getElementById('seller-qr-preview-wrap');
   const img = document.getElementById('seller-qr-preview-img');
+  if (!wrap || !img) return;
+
   if (state.tempSellerQrUrl) {
     img.src = state.tempSellerQrUrl;
     wrap.classList.remove('hidden');
@@ -1223,19 +1295,19 @@ export async function saveSellerShippingAndQr(e) {
   e.preventDefault();
   if (!supabaseClient || !state.currentUser) return;
 
-  const newShopName = document.getElementById('ship-shop-name').value.trim();
+  const newShopName = document.getElementById('ship-shop-name')?.value.trim() || '';
   if (!newShopName) return showToast('Please enter a shop name.', 'warning');
 
   const payload = {
     user_id: state.currentUser.id,
     shop_name: newShopName,
-    phone: document.getElementById('ship-shop-phone').value.trim(),
-    location: document.getElementById('ship-shop-location').value.trim(),
+    phone: document.getElementById('ship-shop-phone')?.value.trim() || '',
+    location: document.getElementById('ship-shop-location')?.value.trim() || '',
     description: document.getElementById('ship-shop-desc')?.value.trim() || '',
     shop_logo: state.tempShopLogoUrl || null,
-    default_shipping_fee: Number(document.getElementById('ship-default-fee').value || 0),
+    default_shipping_fee: Number(document.getElementById('ship-default-fee')?.value || 0),
     barangay_rates: state.tempBarangayRules,
-    qr_account_info: document.getElementById('ship-qr-account').value.trim(),
+    qr_account_info: document.getElementById('ship-qr-account')?.value.trim() || '',
     qr_image_url: state.tempSellerQrUrl
   };
 
