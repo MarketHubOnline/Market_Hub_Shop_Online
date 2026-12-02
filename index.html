@@ -5,14 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>MarketHub — Fresh Local Market &amp; Gadgets</title>
 
-  <!-- PWA & Mobile App Manifest + Theme -->
-  <link rel="manifest" href="manifest.json" />
+<!-- PWA & Mobile App Manifest + Theme -->
+  <link rel="manifest" href="manifest.json?v=20261202_3" />
   <meta name="theme-color" content="#16a34a" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="MarketHub" />
-  <link rel="apple-touch-icon" href="icon-192.png" />
+  <link rel="apple-touch-icon" href="icon.svg?v=20261202_3" />
 
   <!-- Modular Stylesheets -->
   <link rel="stylesheet" href="css/base.css" />
@@ -1512,7 +1512,17 @@
 
   <div id="toast-container" class="toast-container"></div>
 
-  <!-- Modular ES6 Entry Point -->
-  <script type="module" src="js/chat.js?v=20261202_2"></script>
+<!-- Modular ES6 Entry Point -->
+  <script type="module" src="js/chat.js?v=20261202_3"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      let swRefreshing = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (swRefreshing) return;
+        swRefreshing = true;
+        window.location.reload();
+      });
+    }
+  </script>
 </body>
 </html>
