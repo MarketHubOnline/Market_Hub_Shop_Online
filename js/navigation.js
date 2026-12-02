@@ -2,6 +2,7 @@
 // VIEW ROUTING, ACCOUNT CENTER ROUTING & PWA HANDLERS
 // =========================================================
 import { state } from './config.js';
+import { showToast } from './utils.js';
 import { loadSellerDashboard } from './seller.js';
 import { loadAdminDashboard } from './admin.js';
 import { loadBuyerOrders, openAccountTab } from './orders.js';
@@ -40,18 +41,28 @@ export async function triggerPwaInstall() {
   document.getElementById('pwa-install-btn')?.classList.add('hidden');
 }
 
-export function switchView(viewName, subTab = null) {
+export async function switchView(viewName, subTab = null) {
   ['view-marketplace', 'view-product-detail', 'view-seller', 'view-admin', 'view-orders'].forEach(id => {
     document.getElementById(id)?.classList.add('hidden');
   });
   document.getElementById(`view-${viewName}`)?.classList.remove('hidden');
+
+  document.querySelectorAll('[data-mobile-view]').forEach(btn => {
+    btn.classList.toggle('active', btn.getAttribute('data-mobile-view') === viewName);
+  });
+
   window.scrollTo({ top: 0, behavior: 'smooth' });
 
-  if (viewName === 'seller') loadSellerDashboard();
-  if (viewName === 'admin') loadAdminDashboard();
-  if (viewName === 'orders') {
-    openAccountTab(subTab || 'purchases');
-    loadBuyerOrders();
+  try {
+    if (viewName === 'seller') await loadSellerDashboard();
+    if (viewName === 'admin') await loadAdminDashboard();
+    if (viewName === 'orders') {
+      openAccountTab(subTab || 'purchases');
+      await loadBuyerOrders();
+    }
+  } catch (err) {
+    console.error(`Error loading ${viewName}:`, err);
+    showToast(`Failed to load ${viewName} view.`, 'error');
   }
 }
 
