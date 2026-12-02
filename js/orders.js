@@ -254,6 +254,7 @@ export async function loadBuyerOrders() {
     .from('orders')
     .select('*')
     .eq('buyer_id', state.currentUser.id)
+    .eq('hidden_for_buyer', false)
     .order('created_at', { ascending: false });
 
   if (error) return showToast(error.message, 'error');
@@ -276,7 +277,7 @@ export function renderBuyerOrders() {
   const historyToolbarHtml = `
     <div class="row-between" style="margin-bottom:0.75rem;padding:0.65rem 0.9rem;background:#f8fafc;border:1px solid var(--border);border-radius:8px;gap:0.5rem;flex-wrap:wrap;">
       <div style="font-size:0.78rem;color:var(--text-secondary);">
-        <strong>Purchase History:</strong> Pwede burahin ang <strong>Delivered</strong> at <strong>Cancelled</strong> orders upang mabawasan ang database load. Naka-lock ang ongoing orders.
+        <strong>Purchase History:</strong> Pwede burahin ang <strong>Delivered</strong> at <strong>Cancelled</strong> orders sa iyong view. Naka-lock ang ongoing orders.
       </div>
       <button
         type="button"
@@ -363,24 +364,24 @@ export async function deletePurchaseHistoryOrder(orderId) {
   if (!order || !canDeleteOrderHistory(order)) {
     return showToast('Ongoing pa ang order—hindi pa ito puwedeng burahin.', 'warning');
   }
-  if (!confirm('Burahin ang order record na ito sa iyong purchase history?')) return;
+  if (!confirm('Itago/burahin ang order record na ito sa iyong purchase history?')) return;
 
-  const { data: deletedRows, error } = await supabaseClient
+  const { data: updatedRows, error } = await supabaseClient
     .from('orders')
-    .delete()
+    .update({ hidden_for_buyer: true })
     .eq('id', orderId)
     .eq('buyer_id', state.currentUser.id)
     .in('status', DELETABLE_ORDER_STATUSES)
     .select('id');
 
-  if (error) return showToast(error.message || 'Hindi mabura ang order.', 'error');
-  if (!deletedRows || deletedRows.length === 0) {
-    return showToast('Walang nabura—i-check ang Supabase DELETE policy para sa orders.', 'warning');
+  if (error) return showToast(error.message || 'Hindi ma-update ang history.', 'error');
+  if (!updatedRows || updatedRows.length === 0) {
+    return showToast('Walang na-update—i-check ang orders table policy.', 'warning');
   }
 
   state.buyerOrders = state.buyerOrders.filter(o => String(o.id) !== String(orderId));
   renderBuyerOrders();
-  showToast('Nabura na sa purchase history.');
+  showToast('Nabura na sa iyong purchase history.');
 }
 
 export async function clearCompletedOrCancelledPurchaseHistory() {
@@ -389,24 +390,24 @@ export async function clearCompletedOrCancelledPurchaseHistory() {
   if (!deletable.length) {
     return showToast('Walang Delivered o Cancelled order na puwedeng burahin.', 'warning');
   }
-  if (!confirm(`Burahin ang ${deletable.length} Delivered/Cancelled order(s) sa iyong purchase history?`)) return;
+  if (!confirm(`Itago/burahin ang ${deletable.length} Delivered/Cancelled order(s) sa iyong purchase history?`)) return;
 
-  const { data: deletedRows, error } = await supabaseClient
+  const { data: updatedRows, error } = await supabaseClient
     .from('orders')
-    .delete()
+    .update({ hidden_for_buyer: true })
     .eq('buyer_id', state.currentUser.id)
     .in('status', DELETABLE_ORDER_STATUSES)
     .select('id');
 
   if (error) return showToast(error.message || 'Hindi malinis ang history.', 'error');
-  if (!deletedRows || deletedRows.length === 0) {
-    return showToast('Walang nabura—i-check ang Supabase DELETE policy para sa orders.', 'warning');
+  if (!updatedRows || updatedRows.length === 0) {
+    return showToast('Walang na-update—i-check ang orders table policy.', 'warning');
   }
 
-  const deletedIds = new Set(deletedRows.map(r => String(r.id)));
-  state.buyerOrders = state.buyerOrders.filter(o => !deletedIds.has(String(o.id)));
+  const hiddenIds = new Set(updatedRows.map(r => String(r.id)));
+  state.buyerOrders = state.buyerOrders.filter(o => !hiddenIds.has(String(o.id)));
   renderBuyerOrders();
-  showToast('Nalinis na ang completed/cancelled purchase history.');
+  showToast('Nalinis na ang iyong completed/cancelled purchase history.');
 }
 
 export async function cancelBuyerOrder(orderId) {
