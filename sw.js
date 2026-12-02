@@ -1,4 +1,4 @@
-const CACHE_NAME = 'markethub-v3-20261201';
+const CACHE_NAME = 'markethub-v4-20261202';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
@@ -22,7 +22,6 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Para sa HTML / navigation, laging unahin ang network para makuha agad ang bagong update
   if (event.request.mode === 'navigate') {
     event.respondWith(
       fetch(event.request)
@@ -45,7 +44,6 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Para sa JS, CSS, at iba pang assets: network-first, fallback sa cache
   event.respondWith(
     fetch(event.request)
       .then((res) => {
