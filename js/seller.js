@@ -7,6 +7,7 @@ import {
   formatPeso,
   getProductImages,
   uploadCompressedImageToBucket,
+  deleteImagesFromBucket,
   showToast
 } from './utils.js';
 import { openAuthModal, loadUserSession } from './auth.js';
@@ -126,7 +127,10 @@ export function switchSellerTab(tab) {
 export async function loadSellerDashboard() {
   if (!supabaseClient || !state.currentUser) return;
 
-  const [{ data: sRec }, { data: sOrders }] = await Promise.all([    supabaseClient.from('sellers').select('*').eq('user_id', state.currentUser.id).maybeSingle(),    supabaseClient.from('orders').select('*').eq('seller_id', state.currentUser.id).order('created_at', { ascending: false })  ]);
+  const [{ data: sRec }, { data: sOrders }] = await Promise.all([
+    supabaseClient.from('sellers').select('*').eq('user_id', state.currentUser.id).maybeSingle(),
+    supabaseClient.from('orders').select('*').eq('seller_id', state.currentUser.id).order('created_at', { ascending: false })
+  ]);
 
   state.currentSellerRecord = sRec || state.currentSellerRecord;
   state.sellerOrders = sOrders || [];
@@ -505,7 +509,10 @@ export function renderSellerIncomeAnalytics() {
     const items = Array.isArray(o.items) ? o.items : [];
     const riderShipFee = Number(o.shipping_fee || 0);
     const grossTotal = Number(o.total_amount || 0);
+    const voucherDiscount = Number(o.discount_amount ?? o.voucher_discount ?? 0);
+    const rawItemsSales = items.reduce((sum, item) => sum + (Number(item.price || 0) * Number(item.qty || 1)), 0);
     const prodSales = Number(o.subtotal_amount ?? Math.max(0, grossTotal - riderShipFee));
+    const netProdSales = Math.max(0, prodSales - voucherDiscount);
 
     let orderCapital = 0;
     items.forEach(item => {
@@ -514,10 +521,20 @@ export function renderSellerIncomeAnalytics() {
       const itemLineSales = itemPrice * qty;
 
       const catalogProd = prodCatalogMap.get(String(item.product_id || item.id));
-      const unitCost = Number(item.cost_price ?? catalogProd?.cost_price ?? 0);
+      let matchedVariantCost;
+      if (catalogProd?.description && item.variant_name) {
+        const parsedVar = parseProductVariantsFromDesc(catalogProd.description);
+        const foundVar = parsedVar.variants.find(v => String(v.name).trim() === String(item.variant_name).trim());
+        if (foundVar && foundVar.cost_price !== undefined) {
+          matchedVariantCost = Number(foundVar.cost_price);
+        }
+      }
+      const unitCost = Number(item.cost_price ?? matchedVariantCost ?? catalogProd?.cost_price ?? 0);
       const itemLineCost = unitCost * qty;
-      const itemLineComm = itemLineSales * COMMISSION_RATE;
-      const itemLineNetProfit = itemLineSales - itemLineCost - itemLineComm;
+      const shareRatio = rawItemsSales > 0 ? (itemLineSales / rawItemsSales) : (1 / Math.max(1, items.length));
+      const effectiveItemSales = Math.max(0, itemLineSales - (voucherDiscount * shareRatio));
+      const itemLineComm = effectiveItemSales * COMMISSION_RATE;
+      const itemLineNetProfit = effectiveItemSales - itemLineCost - itemLineComm;
       const itemLineSellerPayout = itemLineCost + itemLineNetProfit;
 
       orderCapital += itemLineCost;
@@ -539,18 +556,18 @@ export function renderSellerIncomeAnalytics() {
       }
       const perf = productPerfMap.get(key);
       perf.unitsSold += qty;
-      perf.productSales += itemLineSales;
+      perf.productSales += effectiveItemSales;
       perf.totalCapital += itemLineCost;
       perf.adminFee += itemLineComm;
       perf.netProfit += itemLineNetProfit;
       perf.sellerPayout += itemLineSellerPayout;
     });
 
-    const orderAdminFee = Number(o.admin_commission ?? (prodSales * COMMISSION_RATE));
-    const orderNetProfit = prodSales - orderCapital - orderAdminFee;
-    const orderSellerPayout = prodSales - orderAdminFee;
+    const orderAdminFee = Number(o.admin_commission ?? (netProdSales * COMMISSION_RATE));
+    const orderNetProfit = netProdSales - orderCapital - orderAdminFee;
+    const orderSellerPayout = netProdSales - orderAdminFee;
 
-    totalProductSales += prodSales;
+    totalProductSales += netProdSales;
     totalCapitalCost += orderCapital;
     totalRiderShipping += riderShipFee;
     totalAdminFee += orderAdminFee;
@@ -603,7 +620,7 @@ export function renderSellerIncomeAnalytics() {
         <td><strong>#${escapeHtml(String(o.id).slice(0, 8).toUpperCase())}</strong></td>
         <td>${dObj.toLocaleDateString()}</td>
         <td><span class="badge status-${escapeHtml(o.status)}">${escapeHtml(o.status)}</span></td>
-        <td>${formatPeso(prodSales)}</td>
+        <td>${formatPeso(netProdSales)}</td>
         <td style="color:#475569;">${formatPeso(orderCapital)}</td>
         <td style="color:var(--danger);">-${formatPeso(orderAdminFee)}</td>
         <td style="color:${orderNetProfit >= 0 ? 'var(--primary-dark)' : 'var(--danger)'};font-weight:700;">${formatPeso(orderNetProfit)}</td>
@@ -1094,13 +1111,7 @@ export async function deleteSellerProduct(productId) {
 
     if (error) throw error;
 
-    const marker = '/object/public/markethub-images/';
-    const filePaths = urlsToRemove
-      .filter(u => typeof u === 'string' && u.includes(marker))
-      .map(u => decodeURIComponent(u.split(marker)[1]));
-    if (filePaths.length > 0) {
-      await supabaseClient.storage.from('markethub-images').remove(filePaths).catch(() => {});
-    }
+    await deleteImagesFromBucket(urlsToRemove);
 
     showToast('Product permanently deleted from database!');
     await loadMarketplaceData();
