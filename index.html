@@ -1480,18 +1480,23 @@
       <img id="qr-zoom-img" src="" alt="QR Zoom" style="width:100%;max-width:280px;border-radius:8px;border:1px solid var(--border);" />
     </div>
   </div>
-<!-- Mobile Bottom Navigation Bar (Visible on <= 640px) -->
+
+  <!-- DITO ILALAGAY ANG MOBILE BOTTOM NAV -->
   <nav id="mobile-bottom-nav" class="mobile-bottom-nav" aria-label="Mobile Navigation">
     <button type="button" id="mnav-home" onclick="clearShopFilter(); switchView('marketplace');">
       <span>🏠</span>
       <span>Home</span>
     </button>
-    <button type="button" id="mnav-shops" onclick="switchView('marketplace'); document.getElementById('mall-shops-section')?.scrollIntoView({ behavior: 'smooth' });">
+    <button type="button" id="mnav-seller" class="hidden" onclick="switchView('seller')">
       <span>🏪</span>
-      <span>Shops</span>
+      <span>Seller</span>
+    </button>
+    <button type="button" id="mnav-admin" class="hidden" onclick="switchView('admin')">
+      <span>🛡️</span>
+      <span>Admin</span>
     </button>
     <button type="button" id="mnav-cart" onclick="openCartModal()">
-      <span id="mobile-cart-count" class="nav-badge">0</span>
+      <span id="mobile-cart-count" class="nav-badge hidden">0</span>
       <span>🛒</span>
       <span>Cart</span>
     </button>
@@ -1504,6 +1509,7 @@
       <span>Me</span>
     </button>
   </nav>
+
   <div id="toast-container" class="toast-container"></div>
 
   <!-- Modular ES6 Entry Point -->
