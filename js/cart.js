@@ -15,6 +15,60 @@ function getCartStorageKey() {
     : 'markethub_cart_guest';
 }
 
+export function ensureShopReadyForBuyer(requireFullAddress = false) {
+  if (!state.currentUser) {
+    showToast('Please log in first before adding to cart or buying.', 'warning');
+    if (typeof window.openAuthModal === 'function') {
+      window.openAuthModal('signin');
+    }
+    return false;
+  }
+
+  const profile = state.currentProfile || {};
+  const fullName = String(
+    profile.full_name ||
+    document.getElementById('checkout-name')?.value ||
+    profile.username ||
+    ''
+  ).trim();
+  const phone = String(
+    profile.phone ||
+    document.getElementById('checkout-phone')?.value ||
+    ''
+  ).trim();
+
+  if (!fullName || !phone) {
+    showToast('Complete your Full Name and Mobile Number in My Profile before shopping.', 'warning');
+    if (typeof window.switchView === 'function') {
+      window.switchView('orders', 'profile');
+    }
+    return false;
+  }
+
+  if (requireFullAddress) {
+    const barangay = String(
+      profile.default_barangay ||
+      document.getElementById('checkout-barangay')?.value ||
+      ''
+    ).trim();
+    const address = String(
+      profile.default_address ||
+      document.getElementById('checkout-address')?.value ||
+      ''
+    ).trim();
+
+    if (!barangay || !address) {
+      showToast('Please complete your Default Delivery Address before checking out.', 'warning');
+      if (typeof window.switchView === 'function') {
+        window.switchView('orders', 'address');
+      }
+      return false;
+    }
+  }
+
+  return true;
+}
+
 export function loadCartForCurrentUser() {
   try {
     if (state.currentUser?.id) {
@@ -67,16 +121,22 @@ export function updateCartBadge() {
 }
 
 export function addToCartById(productId, qty = 1, variantOverride = null) {
+  if (!ensureShopReadyForBuyer(false)) return false;
+
   const prod = state.allProducts.find(p => String(p.id) === String(productId));
-  if (!prod) return;
+  if (!prod) return false;
   if (state.currentUser && prod.seller_id === state.currentUser.id) {
-    return showToast('You cannot buy your own listing.', 'warning');
+    showToast('You cannot buy your own listing.', 'warning');
+    return false;
   }
   const vName = variantOverride?.variant_name ? String(variantOverride.variant_name).trim() : '';
   const unitPrice = variantOverride ? Number(variantOverride.price) : Number(prod.price);
   const unitCost = variantOverride ? Number(variantOverride.cost_price ?? prod.cost_price ?? 0) : Number(prod.cost_price || 0);
   const stock = variantOverride ? Number(variantOverride.stock ?? prod.stock ?? 99) : Number(prod.stock ?? 99);
-  if (stock <= 0) return showToast('This item is out of stock.', 'error');
+  if (stock <= 0) {
+    showToast('This item is out of stock.', 'error');
+    return false;
+  }
 
   const displayTitle = vName ? `${prod.title} (${vName})` : prod.title;
   const cartKey = vName ? `${prod.id}::${vName}` : String(prod.id);
@@ -111,29 +171,34 @@ export function addToCartById(productId, qty = 1, variantOverride = null) {
   }
   saveCartToStorage();
   showToast(`Added "${displayTitle}" to cart!`);
+  return true;
 }
 
 export function addFromPdpToCart() {
   if (!state.activePdpProduct) return;
+  if (!ensureShopReadyForBuyer(false)) return;
   const qty = parseInt(document.getElementById('pdp-qty').value, 10) || 1;
   const v = getSelectedPdpVariantPayload();
   addToCartById(state.activePdpProduct.id, qty, v);
 }
 
 export function quickBuyNowById(productId) {
-  addToCartById(productId, 1);
-  openCartModal();
+  if (!ensureShopReadyForBuyer(true)) return;
+  const added = addToCartById(productId, 1);
+  if (added) openCartModal();
 }
 
 export function buyNowFromPdp() {
   if (!state.activePdpProduct) return;
+  if (!ensureShopReadyForBuyer(true)) return;
   const qty = parseInt(document.getElementById('pdp-qty').value, 10) || 1;
   const v = getSelectedPdpVariantPayload();
-  addToCartById(state.activePdpProduct.id, qty, v);
-  openCartModal();
+  const added = addToCartById(state.activePdpProduct.id, qty, v);
+  if (added) openCartModal();
 }
 
 export async function openCartModal() {
+  if (!ensureShopReadyForBuyer(false)) return;
   populateBarangaySuggestions();
   syncCheckoutAddressFromProfile();
   document.getElementById('cart-modal').classList.remove('hidden');
@@ -210,6 +275,8 @@ export function toggleCheckoutAddressEdit(showEdit) {
 }
 
 export async function saveCheckoutAddressToProfile() {
+  if (!ensureShopReadyForBuyer(false)) return;
+
   const nameVal = document.getElementById('checkout-name')?.value.trim() || '';
   const phoneVal = document.getElementById('checkout-phone')?.value.trim() || '';
   const brgyVal = document.getElementById('checkout-barangay')?.value.trim() || '';
@@ -670,6 +737,7 @@ export function recalculateCartCheckoutTotals() {
 }
 
 Object.assign(window, {
+  ensureShopReadyForBuyer,
   loadCartForCurrentUser,
   addToCartById,
   addFromPdpToCart,
