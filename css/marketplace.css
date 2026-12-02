@@ -919,6 +919,11 @@
   font-weight: 700;
 }
 
+/* Bottom bar: hidden on desktop, fixed at bottom on mobile */
+.mobile-bottom-nav {
+  display: none;
+}
+
 @media (max-width: 960px) {
   .hero-showcase { grid-template-columns: 1fr; padding: 1.35rem; }
   .hero-title { font-size: 1.45rem; }
@@ -932,12 +937,85 @@
 }
 
 @media (max-width: 640px) {
+  body {
+    padding-bottom: 68px;
+  }
+
+  .container {
+    padding-bottom: 4.5rem;
+  }
+
+  /* Ilipat sa bottom nav ang cart/top links sa mobile para malinis ang taas */
   .header-top-links,
   .header-quick-tags,
+  .header-right-icons,
   .hero-visual-grid,
   .card-mall-tag,
   .card-pure-tags {
     display: none !important;
+  }
+
+  .mobile-bottom-nav {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 58px;
+    background: #ffffff;
+    border-top: 1px solid var(--border);
+    box-shadow: 0 -4px 16px rgba(15, 61, 34, 0.1);
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    align-items: center;
+    z-index: 80;
+    padding: 0 0.25rem env(safe-area-inset-bottom);
+  }
+
+  .mobile-bottom-nav button,
+  .mobile-bottom-nav .bottom-nav-item {
+    position: relative;
+    background: transparent;
+    color: var(--text-secondary);
+    border: none;
+    border-radius: 8px;
+    padding: 0.32rem 0.15rem;
+    font-size: 0.66rem;
+    font-weight: 700;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.14rem;
+    line-height: 1.1;
+    box-shadow: none;
+  }
+
+  .mobile-bottom-nav button:hover,
+  .mobile-bottom-nav button.active,
+  .mobile-bottom-nav .bottom-nav-item.active {
+    background: var(--primary-soft);
+    color: var(--primary-dark);
+  }
+
+  .mobile-bottom-nav .nav-badge {
+    position: absolute;
+    top: 1px;
+    right: 16%;
+    background: var(--danger);
+    color: #ffffff;
+    font-size: 0.6rem;
+    font-weight: 800;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .toast-container {
+    bottom: 4.5rem;
   }
 
   .hero-showcase {
@@ -1081,6 +1159,3 @@
     font-size: 0.84rem;
   }
 }
-```[cite: 23]
-
-I-save mo lang ito bilang `marketplace.css` (o kung ano man ang eksaktong filename na naka-link sa `index.html` mo) at i-push sa GitHub[cite: 23].
