@@ -7,6 +7,7 @@ import { switchView } from './navigation.js';
 import { selectCategory, updateShopSelectionUI, renderVerifiedShops, renderProducts } from './marketplace.js';
 import { openDirectChat } from './chat.js';
 import { parseProductVariantsFromDesc } from './seller.js';
+import { ensureShopReadyForBuyer } from './cart.js';
 
 let pdpActiveVariants = [];
 let pdpSelectedVariantIdx = -1;
@@ -231,6 +232,7 @@ export function filterByPdpShop() {
 
 export function openChatFromPdp() {
   if (!state.activePdpProduct) return;
+  if (!ensureShopReadyForBuyer(false)) return;
   const seller = state.allSellers.find(s => s.user_id === state.activePdpProduct.seller_id);
   openDirectChat(
     state.activePdpProduct.seller_id,
