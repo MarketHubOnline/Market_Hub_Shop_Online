@@ -184,19 +184,38 @@ export function renderSellerOrders() {
   const list = document.getElementById('seller-orders-list');
   if (!list) return;
 
-  const filtered = filter === 'all' ? state.sellerOrders : state.sellerOrders.filter(o => o.status === filter);
+  const visibleOrders = state.sellerOrders.filter(o => !o.hidden_for_seller);
+  const filtered = filter === 'all' ? visibleOrders : visibleOrders.filter(o => o.status === filter);
+  const hideableCount = visibleOrders.filter(o => ['delivered', 'cancelled'].includes(o.status)).length;
+
+  const toolbarHtml = `
+    <div class="row-between" style="margin-bottom:0.75rem;padding:0.6rem 0.85rem;background:#f8fafc;border:1px solid var(--border);border-radius:8px;gap:0.5rem;flex-wrap:wrap;">
+      <span style="font-size:0.78rem;color:var(--text-secondary);">
+        <strong>Order List:</strong> Itago ang tapos nang <strong>Delivered</strong> o <strong>Cancelled</strong> orders para ongoing lang ang nakikita (buo pa rin sa Income &amp; Profit).
+      </span>
+      <button
+        type="button"
+        class="secondary sm"
+        ${hideableCount === 0 ? 'disabled style="opacity:0.5;cursor:not-allowed;"' : ''}
+        onclick="hideAllCompletedSellerOrders()"
+      >
+        🙈 Hide Delivered/Cancelled (${hideableCount})
+      </button>
+    </div>
+  `;
 
   if (!filtered.length) {
-    list.innerHTML = `<div class="empty-state">No customer orders found for this filter.</div>`;
+    list.innerHTML = toolbarHtml + `<div class="empty-state">No ongoing or matching customer orders found.</div>`;
     return;
   }
 
-  list.innerHTML = filtered.map(o => {
+  const ordersHtml = filtered.map(o => {
     const items = Array.isArray(o.items) ? o.items : [];
     const shipFee = Number(o.shipping_fee || 0);
     const prodSub = Number(o.subtotal_amount ?? Math.max(0, Number(o.total_amount || 0) - shipFee));
     const comm = Number(o.admin_commission ?? (prodSub * COMMISSION_RATE));
     const netOrder = Number(o.seller_net_earnings ?? (Number(o.total_amount || 0) - comm));
+    const canHide = ['delivered', 'cancelled'].includes(o.status);
 
     return `
       <div style="border:1px solid var(--border);border-radius:8px;padding:0.9rem;margin-bottom:0.75rem;background:#fafdfb;">
@@ -229,6 +248,9 @@ export function renderSellerOrders() {
               : ''}
             <button class="secondary sm" onclick="openReceiptModal('${escapeHtml(o.id)}', 'seller')">🧾 Delivery Receipt</button>
             <button class="secondary sm" data-chat-buyer-id="${escapeHtml(o.buyer_id || '')}" data-chat-buyer-name="${escapeHtml(o.buyer_name || 'Buyer')}" onclick="openDirectChat(this.dataset.chatBuyerId, this.dataset.chatBuyerName)">💬 Chat Buyer</button>
+            ${canHide
+              ? `<button class="secondary sm" onclick="hideSellerOrderHistory('${escapeHtml(o.id)}')">🙈 Hide</button>`
+              : ''}
           </div>
           <div style="display:flex;gap:0.4rem;align-items:center;">
             <select onchange="updateSellerOrderStatus('${escapeHtml(o.id)}', this.value)" style="width:auto;padding:0.32rem 0.55rem;font-size:0.78rem;">
@@ -243,6 +265,45 @@ export function renderSellerOrders() {
       </div>
     `;
   }).join('');
+
+  list.innerHTML = toolbarHtml + ordersHtml;
+}
+
+export async function hideSellerOrderHistory(orderId) {
+  if (!supabaseClient || !state.currentUser || !orderId) return;
+  const { error } = await supabaseClient
+    .from('orders')
+    .update({ hidden_for_seller: true })
+    .eq('id', orderId)
+    .eq('seller_id', state.currentUser.id)
+    .in('status', ['delivered', 'cancelled']);
+
+  if (error) return showToast(error.message || 'Failed to hide order.', 'error');
+
+  const target = state.sellerOrders.find(o => String(o.id) === String(orderId));
+  if (target) target.hidden_for_seller = true;
+  renderSellerOrders();
+  showToast('Order hidden from list (still saved in Income & Profit).');
+}
+
+export async function hideAllCompletedSellerOrders() {
+  if (!supabaseClient || !state.currentUser) return;
+  const hideable = state.sellerOrders.filter(o => !o.hidden_for_seller && ['delivered', 'cancelled'].includes(o.status));
+  if (!hideable.length) return showToast('No Delivered or Cancelled orders to hide.', 'warning');
+
+  const { error } = await supabaseClient
+    .from('orders')
+    .update({ hidden_for_seller: true })
+    .eq('seller_id', state.currentUser.id)
+    .in('status', ['delivered', 'cancelled']);
+
+  if (error) return showToast(error.message || 'Failed to hide orders.', 'error');
+
+  state.sellerOrders.forEach(o => {
+    if (['delivered', 'cancelled'].includes(o.status)) o.hidden_for_seller = true;
+  });
+  renderSellerOrders();
+  showToast('All Delivered & Cancelled orders hidden from list!');
 }
 
 export async function verifyQrPayment(orderId) {
@@ -1385,6 +1446,8 @@ Object.assign(window, {
   switchSellerTab,
   loadSellerDashboard,
   renderSellerOrders,
+  hideSellerOrderHistory,
+  hideAllCompletedSellerOrders,
   verifyQrPayment,
   updateSellerOrderStatus,
   toggleVoucherValueInput,
