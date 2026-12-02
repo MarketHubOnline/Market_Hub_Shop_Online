@@ -10,7 +10,7 @@ import { switchView } from './navigation.js';
 
 const SUPER_ADMIN_EMAILS = ['giboaniel@gmail.com'];
 let authMode = 'signin';
-let authListenerAttached = false;
+var authListenerAttached = false;
 
 export function openAuthModal(mode = 'signin') {
   switchAuthTab(mode);
