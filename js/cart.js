@@ -118,6 +118,12 @@ export function updateCartBadge() {
   const totalQty = state.cart.reduce((sum, item) => sum + Number(item.qty || 1), 0);
   const badge = document.getElementById('cart-count');
   if (badge) badge.textContent = totalQty;
+
+  const mobileBadge = document.getElementById('mobile-cart-count');
+  if (mobileBadge) {
+    mobileBadge.textContent = totalQty;
+    mobileBadge.classList.toggle('hidden', totalQty <= 0);
+  }
 }
 
 export function addToCartById(productId, qty = 1, variantOverride = null) {
