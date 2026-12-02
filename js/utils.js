@@ -10,7 +10,17 @@ export function showToast(msg, type = 'success') {
   if (!box) return;
   const el = document.createElement('div');
   el.className = `toast ${type}`;
-  el.innerHTML = `<span>${escapeHtml(msg)}</span><button style="background:transparent;padding:0;color:#fff;font-size:0.9rem;" onclick="this.parentElement.remove()">✕</button>`;
+
+  const textSpan = document.createElement('span');
+  textSpan.textContent = msg;
+
+  const closeBtn = document.createElement('button');
+  closeBtn.type = 'button';
+  closeBtn.style.cssText = 'background:transparent;padding:0;color:#fff;font-size:0.9rem;cursor:pointer;';
+  closeBtn.textContent = '✕';
+  closeBtn.addEventListener('click', () => el.remove());
+
+  el.append(textSpan, closeBtn);
   box.appendChild(el);
   setTimeout(() => el.remove(), 4000);
 }
@@ -32,9 +42,11 @@ export function formatPeso(num) {
 
 export function getProductImages(prod) {
   const imgs = [];
-  if (prod.image_url) imgs.push(prod.image_url);
-  if (Array.isArray(prod.extra_images)) {
-    prod.extra_images.forEach(u => { if (u && !imgs.includes(u)) imgs.push(u); });
+  if (prod?.image_url) imgs.push(prod.image_url);
+  if (Array.isArray(prod?.extra_images)) {
+    prod.extra_images.forEach(u => {
+      if (u && !imgs.includes(u)) imgs.push(u);
+    });
   }
   if (imgs.length === 0) imgs.push(PLACEHOLDER_IMG);
   return imgs.slice(0, 2);
@@ -100,7 +112,7 @@ export async function deleteImagesFromBucket(urls = []) {
   const marker = `/object/public/${STORAGE_BUCKET}/`;
   const filePaths = urls
     .filter(u => typeof u === 'string' && u.includes(marker))
-    .map(u => decodeURIComponent(u.split(marker)[1]));
+    .map(u => decodeURIComponent(u.split(marker)[1].split('?')[0]));
 
   if (filePaths.length > 0) {
     await supabaseClient.storage.from(STORAGE_BUCKET).remove(filePaths).catch(() => {});
