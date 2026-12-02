@@ -253,10 +253,34 @@ export async function verifyQrPayment(orderId) {
 }
 
 export async function updateSellerOrderStatus(orderId, newStatus) {
+  const existingOrder = state.sellerOrders.find(o => String(o.id) === String(orderId));
+  const prevStatus = existingOrder?.status;
+
   const updates = { status: newStatus };
   if (newStatus === 'delivered') updates.payment_status = 'paid';
   const { error } = await supabaseClient.from('orders').update(updates).eq('id', orderId);
   if (error) return showToast(error.message, 'error');
+
+  if (newStatus === 'cancelled' && prevStatus !== 'cancelled' && existingOrder) {
+    const items = Array.isArray(existingOrder.items) ? existingOrder.items : [];
+    for (const it of items) {
+      const qty = Math.max(0, Number(it.qty || 0));
+      if (!qty || !it.product_id) continue;
+      const prod = state.allProducts?.find(p => String(p.id) === String(it.product_id));
+      const nextStock = Number(prod?.stock ?? 0) + qty;
+      const nextSold = Math.max(0, Number(prod?.sold_count ?? 0) - qty);
+      await supabaseClient
+        .from('products')
+        .update({ stock: nextStock, sold_count: nextSold })
+        .eq('id', it.product_id);
+      if (prod) {
+        prod.stock = nextStock;
+        prod.sold_count = nextSold;
+      }
+    }
+    await loadMarketplaceData();
+  }
+
   showToast(`Order marked as ${newStatus}.`);
   await loadSellerDashboard();
 }
