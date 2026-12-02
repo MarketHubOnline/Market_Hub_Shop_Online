@@ -365,16 +365,22 @@ export async function deletePurchaseHistoryOrder(orderId) {
   }
   if (!confirm('Burahin ang order record na ito sa iyong purchase history?')) return;
 
-  const { error } = await supabaseClient
+  const { data: deletedRows, error } = await supabaseClient
     .from('orders')
     .delete()
     .eq('id', orderId)
     .eq('buyer_id', state.currentUser.id)
-    .in('status', DELETABLE_ORDER_STATUSES);
+    .in('status', DELETABLE_ORDER_STATUSES)
+    .select('id');
 
   if (error) return showToast(error.message || 'Hindi mabura ang order.', 'error');
+  if (!deletedRows || deletedRows.length === 0) {
+    return showToast('Walang nabura—i-check ang Supabase DELETE policy para sa orders.', 'warning');
+  }
+
+  state.buyerOrders = state.buyerOrders.filter(o => String(o.id) !== String(orderId));
+  renderBuyerOrders();
   showToast('Nabura na sa purchase history.');
-  await loadBuyerOrders();
 }
 
 export async function clearCompletedOrCancelledPurchaseHistory() {
@@ -385,15 +391,22 @@ export async function clearCompletedOrCancelledPurchaseHistory() {
   }
   if (!confirm(`Burahin ang ${deletable.length} Delivered/Cancelled order(s) sa iyong purchase history?`)) return;
 
-  const { error } = await supabaseClient
+  const { data: deletedRows, error } = await supabaseClient
     .from('orders')
     .delete()
     .eq('buyer_id', state.currentUser.id)
-    .in('status', DELETABLE_ORDER_STATUSES);
+    .in('status', DELETABLE_ORDER_STATUSES)
+    .select('id');
 
   if (error) return showToast(error.message || 'Hindi malinis ang history.', 'error');
+  if (!deletedRows || deletedRows.length === 0) {
+    return showToast('Walang nabura—i-check ang Supabase DELETE policy para sa orders.', 'warning');
+  }
+
+  const deletedIds = new Set(deletedRows.map(r => String(r.id)));
+  state.buyerOrders = state.buyerOrders.filter(o => !deletedIds.has(String(o.id)));
+  renderBuyerOrders();
   showToast('Nalinis na ang completed/cancelled purchase history.');
-  await loadBuyerOrders();
 }
 
 export async function cancelBuyerOrder(orderId) {
