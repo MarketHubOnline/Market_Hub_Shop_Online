@@ -1,4 +1,4 @@
-const CACHE_NAME = 'markethub-v4-20261202_2';
+const CACHE_NAME = 'markethub-v4-20261202_3';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
@@ -16,15 +16,29 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
+});
+
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
 
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
 
+  // Huwag i-cache ang manifest o sw.js nang matagal; laging kunin ang bago kung online
+  if (url.pathname.endsWith('/sw.js') || url.pathname.endsWith('/sw_2.js') || url.pathname.endsWith('/manifest.json')) {
+    event.respondWith(
+      fetch(event.request, { cache: 'no-store' }).catch(() => caches.match(event.request))
+    );
+    return;
+  }
+
   if (event.request.mode === 'navigate') {
     event.respondWith(
-      fetch(event.request)
+      fetch(event.request, { cache: 'no-store' })
         .then((res) => {
           if (res && res.ok) {
             const clone = res.clone();
@@ -36,7 +50,7 @@ self.addEventListener('fetch', (event) => {
           return (
             (await caches.match(event.request)) ||
             (await caches.match('./index.html')) ||
-            (await caches.match('./index (1)_3.html')) ||
+            (await caches.match('./index_3.html')) ||
             Response.error()
           );
         })
