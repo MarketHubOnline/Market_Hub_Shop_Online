@@ -1,6 +1,6 @@
 /* =========================================================
    HERO BANNER, SHOPS MALL STRIP, SIDEBAR, CARDS & PDP
-   ======================================================== */
+   ========================================================= */
 .hero-showcase {
   background: linear-gradient(120deg, #0b3b20 0%, #14532d 42%, #15803d 78%, #16a34a 100%);
   border-radius: 14px;
@@ -174,7 +174,6 @@
   overflow: hidden;
 }
 
-/* Storefront mini banner roof */
 .mall-shop-tile::before {
   content: "";
   display: block;
@@ -902,24 +901,6 @@
 .review-card { border-bottom: 1px solid var(--border); padding: 0.8rem 0; }
 .review-card:last-child { border-bottom: none; }
 
-@media (max-width: 960px) {
-  .hero-showcase { grid-template-columns: 1fr; padding: 1.35rem; }
-  .hero-title { font-size: 1.45rem; }
-  .marketplace-layout { grid-template-columns: 1fr; }
-  .category-sidebar { display: none; }
-  .mobile-cat-strip { display: flex; }
-  .pdp-main-card { grid-template-columns: 1fr; }
-  .pdp-gallery-col { max-width: 290px; }
-  .pdp-gallery-main { height: 250px; max-height: 250px; }
-  .pdp-bottom-grid { grid-template-columns: 1fr; }
-}
-
-@media (max-width: 640px) {
-  .grid { grid-template-columns: repeat(2, 1fr); gap: 0.6rem; }
-  .card-img-wrap { max-height: 165px; }
-  .card-pure-body { padding: 0.55rem 0.6rem 0.68rem; }
-  .pdp-cta-row button { flex: 1; min-width: 110px; padding: 0.72rem 0.55rem; font-size: 0.84rem; }
-}
 .payment-pill-btn {
   padding: 0.45rem 0.9rem;
   border-radius: 6px;
@@ -937,3 +918,169 @@
   color: var(--primary-deep);
   font-weight: 700;
 }
+
+@media (max-width: 960px) {
+  .hero-showcase { grid-template-columns: 1fr; padding: 1.35rem; }
+  .hero-title { font-size: 1.45rem; }
+  .marketplace-layout { grid-template-columns: 1fr; }
+  .category-sidebar { display: none; }
+  .mobile-cat-strip { display: flex; }
+  .pdp-main-card { grid-template-columns: 1fr; }
+  .pdp-gallery-col { max-width: 290px; }
+  .pdp-gallery-main { height: 250px; max-height: 250px; }
+  .pdp-bottom-grid { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 640px) {
+  .header-top-links,
+  .header-quick-tags,
+  .hero-visual-grid,
+  .card-mall-tag,
+  .card-pure-tags {
+    display: none !important;
+  }
+
+  .hero-showcase {
+    padding: 0.95rem 1rem;
+    border-radius: 10px;
+    margin-bottom: 0.8rem;
+    gap: 0.6rem;
+  }
+
+  .hero-pill {
+    font-size: 0.68rem;
+    padding: 0.22rem 0.6rem;
+    margin-bottom: 0.45rem;
+  }
+
+  .hero-title {
+    font-size: 1.18rem;
+    margin-bottom: 0.3rem;
+  }
+
+  .hero-sub {
+    font-size: 0.76rem;
+    margin-bottom: 0.7rem;
+    line-height: 1.38;
+  }
+
+  .hero-btn-light,
+  .hero-btn-glass {
+    padding: 0.46rem 0.8rem;
+    font-size: 0.76rem;
+  }
+
+  .mall-section {
+    border-radius: 10px;
+    margin-bottom: 0.8rem;
+  }
+
+  .mall-header {
+    padding: 0.65rem 0.8rem;
+  }
+
+  .mall-title {
+    font-size: 0.84rem;
+  }
+
+  .mall-shops-grid {
+    gap: 0.55rem;
+    padding: 0.65rem 0.8rem;
+  }
+
+  .mall-shop-tile {
+    min-width: 122px;
+    max-width: 134px;
+    padding-bottom: 0.6rem;
+  }
+
+  .mall-shop-logo {
+    width: 38px;
+    height: 38px;
+    font-size: 0.92rem;
+  }
+
+  .mall-shop-name {
+    font-size: 0.76rem;
+  }
+
+  .sort-bar {
+    padding: 0.48rem 0.65rem;
+    margin-bottom: 0.7rem;
+    gap: 0.38rem;
+  }
+
+  .sort-label,
+  .sort-btn,
+  .sort-select {
+    font-size: 0.73rem;
+  }
+
+  .sort-btn,
+  .sort-select {
+    padding: 0.3rem 0.56rem;
+  }
+
+  .grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.58rem;
+  }
+
+  .card {
+    border-radius: 8px;
+  }
+
+  .card-img-wrap {
+    max-height: 162px;
+  }
+
+  .card-top-badge {
+    top: 6px;
+    right: 6px;
+    font-size: 0.6rem;
+    padding: 1.5px 5.5px;
+  }
+
+  .card-bottom-overlay {
+    font-size: 0.63rem;
+    padding: 10px 7px 4px;
+  }
+
+  .card-pure-body {
+    padding: 0.52rem 0.58rem 0.62rem;
+    gap: 0.35rem;
+  }
+
+  .card-pure-title {
+    font-size: 0.78rem;
+    min-height: 2.15em;
+  }
+
+  .card-pure-price {
+    font-size: 0.94rem;
+  }
+
+  .card-pure-sold {
+    font-size: 0.66rem;
+  }
+
+  .card-quick-actions {
+    gap: 0.32rem;
+    margin-top: 0.18rem;
+  }
+
+  .card-quick-actions button {
+    padding: 0.36rem 0.25rem;
+    font-size: 0.7rem;
+  }
+
+  .pdp-cta-row button {
+    flex: 1;
+    min-width: 110px;
+    padding: 0.72rem 0.55rem;
+    font-size: 0.84rem;
+  }
+}
+```[cite: 23]
+
+I-save mo lang ito bilang `marketplace.css` (o kung ano man ang eksaktong filename na naka-link sa `index.html` mo) at i-push sa GitHub[cite: 23].
