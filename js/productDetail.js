@@ -1,6 +1,6 @@
 // =========================================================
 // EXPANDED PRODUCT DETAIL PAGE (PDP) & REVIEWS DISPLAY
-// =========================================================
+// ========================================================
 import { state } from './config.js';
 import { escapeHtml, formatPeso, getProductImages } from './utils.js';
 import { switchView } from './navigation.js';
