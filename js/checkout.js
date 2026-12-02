@@ -3,8 +3,7 @@
 // =========================================================
 import { supabaseClient, COMMISSION_RATE, state } from './config.js';
 import { escapeHtml, formatPeso, showToast } from './utils.js';
-import { openAuthModal } from './auth.js';
-import { saveCartToStorage, closeCartModal, computeShippingForSellerGroup, toggleCheckoutAddressEdit } from './cart.js';
+import { saveCartToStorage, closeCartModal, computeShippingForSellerGroup, toggleCheckoutAddressEdit, ensureShopReadyForBuyer } from './cart.js';
 import { loadMarketplaceData } from './marketplace.js';
 import { switchView } from './navigation.js';
 import { createNotification } from './chat.js';
@@ -45,10 +44,9 @@ export function openQrZoom(title, src) {
 }
 
 export async function placeOrder() {
-  if (!state.currentUser) {
+  if (!ensureShopReadyForBuyer(true)) {
     closeCartModal();
-    openAuthModal('signin');
-    return showToast('Please sign in first to place your order.', 'warning');
+    return;
   }
   if (!state.cart.length) return;
 
@@ -74,7 +72,7 @@ export async function placeOrder() {
   }
 
   const btn = document.getElementById('place-order-btn');
-  btn.disabled = true;
+  if (btn) btn.disabled = true;
 
   try {
     const shopNotesMap = {};
@@ -209,7 +207,7 @@ export async function placeOrder() {
   } catch (err) {
     showToast(err.message || 'Failed to place order', 'error');
   } finally {
-    btn.disabled = false;
+    if (btn) btn.disabled = false;
   }
 }
 
