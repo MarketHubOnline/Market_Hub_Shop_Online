@@ -1,6 +1,6 @@
 // =========================================================
 // SHOPPING CART, SHOPEE-STYLE GROUPED CHECKOUT & AUTO-VOUCHERS
-// ========================================================
+// =========================================================
 import { supabaseClient, state, PLACEHOLDER_IMG } from './config.js';
 import { escapeHtml, formatPeso, getProductImages, showToast } from './utils.js';
 import { renderCheckoutQrSellers } from './checkout.js';
