@@ -15,9 +15,9 @@
   <link rel="apple-touch-icon" href="icon-192.png" />
 
   <!-- Modular Stylesheets -->
-  <link rel="stylesheet" href="css/base.css" />
-  <link rel="stylesheet" href="css/marketplace.css" />
-  <link rel="stylesheet" href="css/dashboards.css" />
+  <link rel="stylesheet" href="css/base_2.css" />
+  <link rel="stylesheet" href="css/marketplace_5.css" />
+  <link rel="stylesheet" href="css/dashboards_2.css" />
 
   <!-- External Libraries -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -1481,9 +1481,9 @@
     </div>
   </div>
 
-  <!-- DITO ILALAGAY ANG MOBILE BOTTOM NAV -->
+  <!-- MOBILE BOTTOM NAV -->
   <nav id="mobile-bottom-nav" class="mobile-bottom-nav" aria-label="Mobile Navigation">
-    <button type="button" id="mnav-home" onclick="clearShopFilter(); switchView('marketplace');">
+    <button type="button" id="mnav-home" class="active" onclick="clearShopFilter(); switchView('marketplace');">
       <span>🏠</span>
       <span>Home</span>
     </button>
@@ -1500,7 +1500,7 @@
       <span>🛒</span>
       <span>Cart</span>
     </button>
-    <button type="button" id="mnav-chat" onclick="openChatHub()">
+    <button type="button" id="mnav-chat" class="hidden" onclick="openChatHub()">
       <span>💬</span>
       <span>Chat</span>
     </button>
@@ -1513,6 +1513,6 @@
   <div id="toast-container" class="toast-container"></div>
 
   <!-- Modular ES6 Entry Point -->
-  <script type="module" src="js/chat.js?v=20261202"></script>
+  <script type="module" src="js/chat.js?v=20261202_2"></script>
 </body>
 </html>
