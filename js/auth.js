@@ -211,6 +211,7 @@ export function updateAuthUI() {
   document.getElementById('nav-orders-btn')?.classList.toggle('hidden', !loggedIn);
   document.getElementById('mobile-nav-orders-btn')?.classList.toggle('hidden', !loggedIn);
   document.getElementById('nav-chat-btn')?.classList.toggle('hidden', !loggedIn);
+  document.getElementById('mnav-chat')?.classList.toggle('hidden', !loggedIn);
   document.getElementById('notif-wrapper')?.classList.toggle('hidden', !loggedIn);
 
   const userEmail = (state.currentUser?.email || '').toLowerCase();
@@ -221,11 +222,11 @@ export function updateAuthUI() {
   const isAdmin = role === 'admin' || SUPER_ADMIN_EMAILS.includes(userEmail);
 
   document.getElementById('nav-seller-btn')?.classList.toggle('hidden', !(loggedIn && (isApprovedSeller || isAdmin)));
-  document.getElementById('mobile-nav-seller-btn')?.classList.toggle('hidden', !(loggedIn && (isApprovedSeller || isAdmin)));
+  document.getElementById('mnav-seller')?.classList.toggle('hidden', !(loggedIn && (isApprovedSeller || isAdmin)));
   document.getElementById('nav-apply-seller-btn')?.classList.toggle('hidden', !(loggedIn && !isApprovedSeller && !isAdmin));
   document.getElementById('mobile-nav-apply-seller-btn')?.classList.toggle('hidden', !(loggedIn && !isApprovedSeller && !isAdmin));
   document.getElementById('nav-admin-btn')?.classList.toggle('hidden', !(loggedIn && isAdmin));
-  document.getElementById('mobile-nav-admin-btn')?.classList.toggle('hidden', !(loggedIn && isAdmin));
+  document.getElementById('mnav-admin')?.classList.toggle('hidden', !(loggedIn && isAdmin));
 
   const applyBtn = document.getElementById('nav-apply-seller-btn');
   if (applyBtn && loggedIn && !isApprovedSeller && !isAdmin) {
