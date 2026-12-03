@@ -66,12 +66,12 @@
 
           <!-- Shopee-style User Pill + Hover Dropdown -->
           <div id="user-pill" class="user-menu-dropdown hidden">
-            <div class="user-pill" onclick="switchView('orders', 'profile')" title="Go to My Profile">
+            <div class="user-pill" onclick="switchView('orders', 'hub')" title="Go to My Profile">
               <span class="user-avatar-dot" id="user-avatar-initial" style="overflow:hidden;">U</span>
               <span id="user-display-name">User</span>
             </div>
             <div class="user-dropdown-menu">
-              <button type="button" onclick="switchView('orders', 'profile')">👤 My Account</button>
+              <button type="button" onclick="switchView('orders', 'hub')">👤 My Account</button>
               <button type="button" onclick="switchView('orders', 'purchases')">🛍️ My Order</button>
               <button type="button" class="logout-item" onclick="signOut()">🚪 Log out</button>
             </div>
@@ -1018,44 +1018,118 @@
     </section>
 
     <!-- =========================================================
-         VIEW 4: ACCOUNT CENTER (MY PROFILE, VOUCHERS & PURCHASES)
+         VIEW 4: SHOPEE-STYLE ME HUB & ACCOUNT CENTER
          ========================================================= -->
     <section id="view-orders" class="hidden">
-      <div class="row-between" style="margin-bottom:0.85rem;">
-        <div>
-          <h2 style="margin:0;color:var(--primary-deep);">👤 My Account Center</h2>
-          <p style="margin:0.15rem 0 0;font-size:0.84rem;color:var(--muted);">Manage your profile details, default delivery address, vouchers, and order purchases.</p>
+      <!-- Top Profile Banner (Info hidden behind Settings gear to prevent accidental edits) -->
+      <div class="me-header-banner">
+        <div class="me-user-left">
+          <div class="me-avatar-circle">
+            <img id="acct-sidebar-avatar-img" src="" alt="" class="hidden" style="width:100%;height:100%;object-fit:cover;" />
+            <span id="acct-sidebar-avatar-initial">U</span>
+          </div>
+          <div style="min-width:0;">
+            <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
+              <strong id="acct-sidebar-username" style="font-size:1.08rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">user</strong>
+              <span id="me-header-role-pill" class="badge seller" style="font-size:0.64rem;">BUYER</span>
+            </div>
+            <div style="font-size:0.75rem;opacity:0.9;margin-top:0.15rem;">Tap ⚙️ Settings to edit your profile &amp; addresses</div>
+          </div>
         </div>
-        <button class="secondary sm" onclick="switchView('marketplace')">← Continue Shopping</button>
+        <div class="me-header-actions">
+          <button type="button" class="me-icon-btn" onclick="openAccountTab('profile')" title="Account Settings &amp; Profile">⚙️</button>
+          <button type="button" class="me-icon-btn" onclick="openChatHub()" title="Messages">💬</button>
+          <button type="button" class="me-icon-btn" onclick="signOut()" title="Log Out">🚪</button>
+        </div>
+      </div>
+
+      <!-- Review / Push Notification Alert Banner -->
+      <div id="me-review-push-banner" class="me-notif-prompt hidden">
+        <div style="display:flex;align-items:center;gap:0.55rem;">
+          <span style="font-size:1.2rem;">🔔</span>
+          <span id="me-review-push-text">Allow notifications and get updates on your orders and product reviews.</span>
+        </div>
+        <div style="display:flex;gap:0.4rem;flex-shrink:0;">
+          <button type="button" id="me-review-push-action" class="shop-cta sm" onclick="handleMeNotifBannerAction()">Rate Now</button>
+        </div>
       </div>
 
       <div style="display:grid;grid-template-columns:230px 1fr;gap:1.1rem;align-items:start;">
-        <!-- Left Account Sidebar -->
-        <aside class="panel" style="padding:1rem;">
-          <div style="display:flex;align-items:center;gap:0.7rem;padding-bottom:0.85rem;border-bottom:1px solid var(--border);margin-bottom:0.75rem;">
-            <div style="width:46px;height:46px;border-radius:50%;background:var(--primary-tint);color:var(--primary-deep);font-weight:800;display:flex;align-items:center;justify-content:center;overflow:hidden;border:2px solid var(--primary);flex-shrink:0;">
-              <img id="acct-sidebar-avatar-img" src="" alt="" class="hidden" style="width:100%;height:100%;object-fit:cover;" />
-              <span id="acct-sidebar-avatar-initial" style="font-size:1.1rem;">U</span>
-            </div>
-            <div style="min-width:0;">
-              <strong id="acct-sidebar-username" style="display:block;font-size:0.88rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">user</strong>
-              <button type="button" class="text-link-btn" style="font-size:0.74rem;text-decoration:none;" onclick="openAccountTab('profile')">✏️ Edit Profile</button>
-            </div>
-          </div>
-
-          <div style="display:flex;flex-direction:column;gap:0.3rem;">
+        <!-- Left Account Navigation -->
+        <aside class="panel" style="padding:0.85rem;">
+          <div style="display:flex;flex-direction:column;gap:0.28rem;">
+            <button type="button" id="acct-nav-hub" class="sidebar-cat-item active" onclick="openAccountTab('hub')">🏠 Account Overview</button>
+            <button type="button" id="acct-nav-purchases" class="sidebar-cat-item" onclick="openAccountTab('purchases')">🛍️ My Purchases</button>
+            <button type="button" id="acct-nav-vouchers" class="sidebar-cat-item" onclick="openAccountTab('vouchers')">🎟️ My Vouchers</button>
+            <hr style="border:none;border-top:1px solid var(--border);margin:0.35rem 0;" />
+            <div style="font-size:0.7rem;font-weight:700;color:var(--muted);padding:0.2rem 0.5rem;text-transform:uppercase;">⚙️ Account Settings</div>
             <button type="button" id="acct-nav-profile" class="sidebar-cat-item" onclick="openAccountTab('profile')">👤 My Profile</button>
             <button type="button" id="acct-nav-address" class="sidebar-cat-item" onclick="openAccountTab('address')">📍 My Addresses</button>
             <button type="button" id="acct-nav-password" class="sidebar-cat-item" onclick="openAccountTab('password')">🔒 Change Password</button>
-            <button type="button" id="acct-nav-purchases" class="sidebar-cat-item active" onclick="openAccountTab('purchases')">🛍️ My Purchases</button>
-            <button type="button" id="acct-nav-vouchers" class="sidebar-cat-item" onclick="openAccountTab('vouchers')">🎟️ My Vouchers</button>
-            <hr style="border:none;border-top:1px solid var(--border);margin:0.45rem 0;" />
+            <hr style="border:none;border-top:1px solid var(--border);margin:0.35rem 0;" />
             <button type="button" class="sidebar-cat-item" style="color:var(--danger);font-weight:600;" onclick="signOut()">🚪 Log out</button>
           </div>
         </aside>
 
         <!-- Right Account Content Area -->
         <div>
+          <!-- PANEL 0: SHOPEE-STYLE ME HUB OVERVIEW -->
+          <div id="acct-panel-hub">
+            <div class="me-purchases-card">
+              <div class="row-between">
+                <strong style="font-size:0.95rem;color:var(--text);">My Purchases</strong>
+                <button type="button" class="text-link-btn" style="text-decoration:none;" onclick="filterBuyerOrdersByStage('all')">View Purchase History &gt;</button>
+              </div>
+              <div class="me-status-grid">
+                <button type="button" class="me-status-item" onclick="filterBuyerOrdersByStage('to-pay')">
+                  <span id="badge-to-pay" class="me-count-badge hidden">0</span>
+                  <span class="me-status-icon">💳</span>
+                  <span class="me-status-label">To Pay</span>
+                </button>
+                <button type="button" class="me-status-item" onclick="filterBuyerOrdersByStage('to-ship')">
+                  <span id="badge-to-ship" class="me-count-badge hidden">0</span>
+                  <span class="me-status-icon">📦</span>
+                  <span class="me-status-label">To Ship</span>
+                </button>
+                <button type="button" class="me-status-item" onclick="filterBuyerOrdersByStage('to-receive')">
+                  <span id="badge-to-receive" class="me-count-badge hidden">0</span>
+                  <span class="me-status-icon">🚚</span>
+                  <span class="me-status-label">To Receive</span>
+                </button>
+                <button type="button" class="me-status-item" onclick="filterBuyerOrdersByStage('to-rate')">
+                  <span id="badge-to-rate" class="me-count-badge hidden">0</span>
+                  <span class="me-status-icon">⭐</span>
+                  <span class="me-status-label">To Rate</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="me-shortcuts-card">
+              <div class="row-between" style="margin-bottom:0.5rem;">
+                <strong style="font-size:0.92rem;color:var(--text);">Quick Access &amp; Settings</strong>
+              </div>
+              <div class="me-status-grid">
+                <button type="button" class="me-status-item" onclick="openAccountTab('vouchers')">
+                  <span class="me-status-icon">🎟️</span>
+                  <span class="me-status-label">Vouchers</span>
+                </button>
+                <button type="button" class="me-status-item" onclick="openAccountTab('address')">
+                  <span class="me-status-icon">📍</span>
+                  <span class="me-status-label">Addresses</span>
+                </button>
+                <button type="button" class="me-status-item" onclick="openAccountTab('profile')">
+                  <span class="me-status-icon">👤</span>
+                  <span class="me-status-label">Edit Profile</span>
+                </button>
+                <button type="button" class="me-status-item" onclick="openAccountTab('password')">
+                  <span class="me-status-icon">🔒</span>
+                  <span class="me-status-label">Password</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+
           <!-- PANEL A: MY PROFILE EDITING -->
           <div id="acct-panel-profile" class="panel hidden">
             <div style="border-bottom:1px solid var(--border);padding-bottom:0.75rem;margin-bottom:1.1rem;">
@@ -1184,7 +1258,35 @@
           </div>
 
           <!-- PANEL D: MY PURCHASES -->
-          <div id="acct-panel-purchases">
+          <div id="acct-panel-purchases" class="hidden">
+            <div class="me-purchases-card" style="padding:0.75rem 0.9rem;margin-bottom:0.75rem;">
+              <div class="row-between" style="margin-bottom:0.55rem;">
+                <strong style="font-size:0.92rem;">🛍️ My Purchases</strong>
+                <button type="button" class="secondary sm" onclick="openAccountTab('hub')">← Back to Me</button>
+              </div>
+              <div class="me-status-grid" style="margin-top:0;">
+                <button type="button" id="purch-pill-to-pay" class="me-status-item" onclick="filterBuyerOrdersByStage('to-pay')">
+                  <span id="purch-badge-to-pay" class="me-count-badge hidden">0</span>
+                  <span class="me-status-icon">💳</span>
+                  <span class="me-status-label">To Pay</span>
+                </button>
+                <button type="button" id="purch-pill-to-ship" class="me-status-item" onclick="filterBuyerOrdersByStage('to-ship')">
+                  <span id="purch-badge-to-ship" class="me-count-badge hidden">0</span>
+                  <span class="me-status-icon">📦</span>
+                  <span class="me-status-label">To Ship</span>
+                </button>
+                <button type="button" id="purch-pill-to-receive" class="me-status-item" onclick="filterBuyerOrdersByStage('to-receive')">
+                  <span id="purch-badge-to-receive" class="me-count-badge hidden">0</span>
+                  <span class="me-status-icon">🚚</span>
+                  <span class="me-status-label">To Receive</span>
+                </button>
+                <button type="button" id="purch-pill-to-rate" class="me-status-item" onclick="filterBuyerOrdersByStage('to-rate')">
+                  <span id="purch-badge-to-rate" class="me-count-badge hidden">0</span>
+                  <span class="me-status-icon">⭐</span>
+                  <span class="me-status-label">To Rate</span>
+                </button>
+              </div>
+            </div>
             <div id="buyer-orders-list"></div>
           </div>
 
@@ -1201,6 +1303,10 @@
           </div>
         </div>
       </div>
+
+      <!-- You May Also Like Product Grid (Shopee-style bottom feed on Me tab) -->
+      <div class="me-also-like-divider">You May Also Like</div>
+      <div id="me-you-may-also-like-grid" class="grid"></div>
     </section>
   </main>
 
@@ -1548,7 +1654,7 @@
       <span>💬</span>
       <span>Chat</span>
     </button>
-    <button type="button" id="mnav-account" onclick="if (document.getElementById('user-pill')?.classList.contains('hidden')) { openAuthModal('signin'); } else { switchView('orders', 'profile'); }">
+    <button type="button" id="mnav-account" onclick="if (document.getElementById('user-pill')?.classList.contains('hidden')) { openAuthModal('signin'); } else { switchView('orders', 'hub'); }">
       <span>👤</span>
       <span>Me</span>
     </button>
@@ -1557,7 +1663,7 @@
   <div id="toast-container" class="toast-container"></div>
 
 <!-- Modular ES6 Entry Point -->
-  <script type="module" src="js/chat.js?v=20261203_6"></script>
+  <script type="module" src="js/chat.js?v=20261203_7"></script>
   <script>
     if ('serviceWorker' in navigator) {
       let swRefreshing = false;
