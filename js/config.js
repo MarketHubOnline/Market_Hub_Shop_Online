@@ -1,6 +1,6 @@
 // =========================================================
 // SUPABASE CONFIGURATION, CONSTANTS & SHARED STATE
-// ========================================================
+// =========================================================
 export const SUPABASE_URL = 'https://bitgjlitbtntueoemukz.supabase.co';
 export const SUPABASE_ANON_KEY = 'sb_publishable_oabcYDwri95eL_BCmMEqvA_A-1XfaQB';
 
@@ -37,7 +37,9 @@ export const state = {
   adminOrders: [],
   notifications: [],
   chatMessages: [],
+  activeChatChannel: 'buyer_seller',
   activeChatPartnerId: null,
+  activeChatPartnerName: '',
   cart: JSON.parse(localStorage.getItem('markethub_cart_guest') || '[]'),
   appliedCheckoutVoucher: null,
   selectedCategory: 'All Categories',
