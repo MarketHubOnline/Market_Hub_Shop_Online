@@ -677,10 +677,13 @@ export async function submitProductReview() {
   await loadMarketplaceData();
 }
 
+let activeReceiptOrder = null;
+
 export function openReceiptModal(orderId, source = 'buyer') {
   const pool = source === 'seller' ? state.sellerOrders : (source === 'admin' ? state.adminOrders : state.buyerOrders);
   const o = pool.find(x => String(x.id) === String(orderId));
   if (!o) return;
+  activeReceiptOrder = o;
 
   const items = Array.isArray(o.items) ? o.items : [];
   const sub = Number(o.subtotal_amount ?? (Number(o.total_amount) - Number(o.shipping_fee || 0)));
@@ -746,6 +749,182 @@ export function closeReceiptModal() {
   document.getElementById('receipt-modal').classList.add('hidden');
 }
 
+export function downloadReceiptAsImage() {
+  const o = activeReceiptOrder;
+  if (!o) return showToast('No receipt selected.', 'warning');
+
+  const scale = 2;
+  const width = 380; // ~58mm-80mm store thermal receipt proportion (fits multiple on 1 Word page)
+  const pad = 18;
+  const contentW = width - pad * 2;
+  const items = Array.isArray(o.items) ? o.items : [];
+  const sub = Number(o.subtotal_amount ?? (Number(o.total_amount) - Number(o.shipping_fee || 0)));
+  const ship = Number(o.shipping_fee || 0);
+  const orderCode = String(o.id).slice(0, 8).toUpperCase();
+
+  // Measure wrapped lines first using an offscreen canvas
+  const measureCanvas = document.createElement('canvas');
+  const mctx = measureCanvas.getContext('2d');
+  const wrapText = (ctx, text, maxW) => {
+    const words = String(text || '').split(/\s+/);
+    const lines = [];
+    let line = '';
+    for (const w of words) {
+      const test = line ? `${line} ${w}` : w;
+      if (ctx.measureText(test).width > maxW && line) {
+        lines.push(line);
+        line = w;
+      } else {
+        line = test;
+      }
+    }
+    if (line) lines.push(line);
+    return lines.length ? lines : [''];
+  };
+
+  mctx.font = '11px "Courier New", monospace';
+  const addrLines = wrapText(mctx, o.delivery_address || '', contentW);
+  const itemRows = items.map(it => {
+    const titleLines = wrapText(mctx, `${it.title} x${it.qty}`, contentW - 88);
+    return {
+      titleLines,
+      amt: formatPeso(Number(it.price || 0) * Number(it.qty || 1))
+    };
+  });
+
+  const itemsHeight = itemRows.reduce((h, r) => h + r.titleLines.length * 14 + 6, 0);
+  const totalHeight = 205 + addrLines.length * 14 + itemsHeight + 135;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = width * scale;
+  canvas.height = totalHeight * scale;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(scale, scale);
+
+  // Crisp white paper background
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, width, totalHeight);
+
+  // Outer dashed cut guide for easy cutting/arranging in Word
+  ctx.strokeStyle = '#cbd5e1';
+  ctx.lineWidth = 1;
+  ctx.setLineDash([4, 3]);
+  ctx.strokeRect(4, 4, width - 8, totalHeight - 8);
+  ctx.setLineDash([]);
+
+  const drawDashLine = (yPos) => {
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([4, 3]);
+    ctx.beginPath();
+    ctx.moveTo(pad, yPos);
+    ctx.lineTo(width - pad, yPos);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  };
+
+  let y = 28;
+  ctx.fillStyle = '#0f172a';
+  ctx.textAlign = 'center';
+  ctx.font = 'bold 15px "Courier New", monospace';
+  ctx.fillText('MARKETHUB RECEIPT', width / 2, y);
+  y += 16;
+  ctx.font = '10px "Courier New", monospace';
+  ctx.fillStyle = '#475569';
+  ctx.fillText('Official Store Delivery Waybill', width / 2, y);
+  y += 14;
+  ctx.fillStyle = '#0f172a';
+  ctx.font = 'bold 11px "Courier New", monospace';
+  ctx.fillText(`ORDER #${orderCode}`, width / 2, y);
+  y += 13;
+  ctx.font = '10px "Courier New", monospace';
+  ctx.fillText(new Date(o.created_at).toLocaleString(), width / 2, y);
+  y += 12;
+
+  drawDashLine(y);
+  y += 16;
+
+  ctx.textAlign = 'left';
+  ctx.font = 'bold 11px "Courier New", monospace';
+  ctx.fillText(`SHOP: ${String(o.shop_name || 'Verified Seller').slice(0, 32)}`, pad, y);
+  y += 15;
+  ctx.fillText(`BUYER: ${String(o.buyer_name || '').slice(0, 31)}`, pad, y);
+  y += 14;
+  ctx.font = '11px "Courier New", monospace';
+  ctx.fillText(`PHONE: ${o.buyer_phone || 'N/A'}`, pad, y);
+  y += 14;
+  addrLines.forEach(line => {
+    ctx.fillText(line, pad, y);
+    y += 14;
+  });
+  y += 4;
+
+  drawDashLine(y);
+  y += 15;
+
+  // Items header
+  ctx.font = 'bold 11px "Courier New", monospace';
+  ctx.fillText('ITEM / QTY', pad, y);
+  ctx.textAlign = 'right';
+  ctx.fillText('AMOUNT', width - pad, y);
+  y += 10;
+  drawDashLine(y);
+  y += 15;
+
+  ctx.font = '11px "Courier New", monospace';
+  itemRows.forEach(row => {
+    row.titleLines.forEach((line, idx) => {
+      ctx.textAlign = 'left';
+      ctx.fillText(line, pad, y);
+      if (idx === 0) {
+        ctx.textAlign = 'right';
+        ctx.fillText(row.amt, width - pad, y);
+      }
+      y += 14;
+    });
+    y += 4;
+  });
+
+  drawDashLine(y);
+  y += 16;
+
+  ctx.textAlign = 'left';
+  ctx.fillText('Subtotal:', pad, y);
+  ctx.textAlign = 'right';
+  ctx.fillText(formatPeso(sub), width - pad, y);
+  y += 15;
+
+  ctx.textAlign = 'left';
+  ctx.fillText('Delivery Fee:', pad, y);
+  ctx.textAlign = 'right';
+  ctx.fillText(formatPeso(ship), width - pad, y);
+  y += 12;
+
+  drawDashLine(y);
+  y += 18;
+
+  ctx.font = 'bold 14px "Courier New", monospace';
+  ctx.textAlign = 'left';
+  ctx.fillText(`TOTAL (${o.payment_method || 'COD'}):`, pad, y);
+  ctx.textAlign = 'right';
+  ctx.fillText(formatPeso(o.total_amount), width - pad, y);
+  y += 18;
+
+  ctx.font = '10px "Courier New", monospace';
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#334155';
+  ctx.fillText(`Payment: ${String(o.payment_status || 'pending').toUpperCase()} | Ref: ${o.payment_reference || 'COD'}`, width / 2, y);
+  y += 18;
+  ctx.fillText('Thank you for shopping at MarketHub!', width / 2, y);
+
+  const link = document.createElement('a');
+  link.download = `MarketHub-Receipt-${orderCode}.png`;
+  link.href = canvas.toDataURL('image/png');
+  link.click();
+  showToast('Store receipt image downloaded! Ready to insert in Word.');
+}
+
+
 Object.assign(window, {
   openAccountTab,
   handleProfileAvatarUpload,
@@ -767,5 +946,6 @@ Object.assign(window, {
   selectReviewStars,
   submitProductReview,
   openReceiptModal,
+  downloadReceiptAsImage,
   closeReceiptModal
 });
