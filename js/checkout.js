@@ -50,6 +50,7 @@ export async function placeOrder() {
   }
   if (!state.cart.length) return;
 
+  const addressLabel = document.getElementById('checkout-address-label')?.value || 'Home';
   const recipientName = document.getElementById('checkout-name')?.value.trim() || '';
   const recipientPhone = document.getElementById('checkout-phone')?.value.trim() || '';
   const barangay = document.getElementById('checkout-barangay')?.value.trim() || '';
@@ -152,7 +153,7 @@ export async function placeOrder() {
         buyer_name: recipientName,
         buyer_phone: recipientPhone,
         delivery_barangay: barangay,
-        delivery_address: `${barangay} — ${address}`,
+        delivery_address: `[${addressLabel}] ${barangay} — ${address}`,
         delivery_notes: voucherNoteTag ? `${notes} ${voucherNoteTag}`.trim() : notes,
         seller_id: sellerId,
         shop_name: shopName,
