@@ -1567,6 +1567,10 @@
       <span>🏪</span>
       <span>Seller</span>
     </button>
+    <button type="button" id="mobile-nav-apply-seller-btn" class="hidden" onclick="openSellerApplyModal()">
+      <span>🏪</span>
+      <span>Sell</span>
+    </button>
     <button type="button" id="mnav-admin" class="hidden" onclick="switchView('admin')">
       <span>🛡️</span>
       <span>Admin</span>
@@ -1589,7 +1593,7 @@
   <div id="toast-container" class="toast-container"></div>
 
 <!-- Modular ES6 Entry Point -->
-  <script type="module" src="js/chat.js?v=20261203_2"></script>
+  <script type="module" src="js/chat.js?v=20261203_3"></script>
   <script>
     if ('serviceWorker' in navigator) {
       let swRefreshing = false;
