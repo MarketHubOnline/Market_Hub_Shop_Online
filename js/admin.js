@@ -1,7 +1,7 @@
 // =========================================================
 // ADMIN PANEL: SELLER APPROVALS, CHAT SELLER, SUSPEND & 10% COMMISSION
 // =========================================================
-import { supabaseClient, COMMISSION_RATE, state } from './config.js';
+import { supabaseClient, getSellerCommissionRate, state } from './config.js';
 import { escapeHtml, formatPeso, showToast } from './utils.js';
 import { createNotification } from './chat.js';
 
@@ -17,31 +17,23 @@ export async function loadAdminDashboard() {
     supabaseClient.from('profiles').select('id')
   ]);
 
-  if (sellersErr) {
-    showToast(`Failed to load sellers: ${sellersErr.message}`, 'error');
-  }
-  if (ordersErr) {
-    showToast(`Failed to load orders: ${ordersErr.message}`, 'error');
-  }
+  if (sellersErr) showToast(`Failed to load sellers: ${sellersErr.message}`, 'error');
+  if (ordersErr) showToast(`Failed to load orders: ${ordersErr.message}`, 'error');
 
   state.adminSellers = sellers || [];
   state.adminOrders = orders || [];
 
   const activeOrders = state.adminOrders.filter(o => o.status !== 'cancelled');
   const gmv = activeOrders.reduce((s, o) => s + Number(o.total_amount || 0), 0);
-  const comm = activeOrders.reduce((s, o) => s + Number(o.admin_commission ?? (Number(o.total_amount || 0) * COMMISSION_RATE)), 0);
+  const comm = activeOrders.reduce((s, o) => s + Number(o.admin_commission ?? (Number(o.total_amount || 0) * getSellerCommissionRate(o.seller_id))), 0);
 
   document.getElementById('admin-kpi-gmv').textContent = formatPeso(gmv);
   document.getElementById('admin-kpi-commission').textContent = formatPeso(comm);
-  document.getElementById('admin-kpi-pending-sellers').textContent = state.adminSellers.filter(
-    s => String(s.status || 'pending').toLowerCase() === 'pending'
-  ).length;
+  document.getElementById('admin-kpi-pending-sellers').textContent = state.adminSellers.filter(s => String(s.status || 'pending').toLowerCase() === 'pending').length;
   document.getElementById('admin-kpi-users').textContent = (profiles || []).length;
 
   // Matic itago sa Admin list ang mga 'rejected' applications
-  const visibleSellers = state.adminSellers.filter(
-    s => String(s.status || 'pending').toLowerCase() !== 'rejected'
-  );
+  const visibleSellers = state.adminSellers.filter(s => String(s.status || 'pending').toLowerCase() !== 'rejected');
 
   if (!visibleSellers.length) {
     document.getElementById('admin-sellers-tbody').innerHTML = `
@@ -74,6 +66,13 @@ export async function loadAdminDashboard() {
               ${isApproved
                 ? `<button class="secondary sm" style="border-color:#f59e0b;color:#b45309;" onclick="updateSellerApproval('${escapeHtml(s.id)}', '${escapeHtml(s.user_id)}', 'suspended')">⏸ Suspend</button>`
                 : ''}
+              <button
+                class="${s.is_commission_exempt ? 'success-btn' : 'secondary'} sm"
+                onclick="toggleSellerCommissionExempt('${escapeHtml(s.id)}', ${!s.is_commission_exempt})"
+                title="Toggle 0% Commission Exemption for this shop"
+              >
+                ${s.is_commission_exempt ? '👑 0% Exempt' : '💸 10% Fee'}
+              </button>
               <button class="secondary sm" data-seller-uid="${escapeHtml(s.user_id)}" data-shop-name="${escapeHtml(s.shop_name || 'Seller')}" onclick="openDirectChat(this.dataset.sellerUid, this.dataset.shopName, '', 'seller_admin')">💬 Chat Seller</button>
               <button class="danger-outline sm" style="background:#fef2f2;" data-encoded-shop="${encodeURIComponent(s.shop_name || '')}" onclick="terminateAndDeleteSeller('${escapeHtml(s.id)}', '${escapeHtml(s.user_id)}', decodeURIComponent(this.dataset.encodedShop))" title="Permanently delete shop, products, images & history">
                 🗑️ Terminate &amp; Delete
@@ -86,7 +85,7 @@ export async function loadAdminDashboard() {
   }
 
   document.getElementById('admin-orders-tbody').innerHTML = state.adminOrders.map(o => {
-    const c = Number(o.admin_commission ?? (Number(o.total_amount || 0) * COMMISSION_RATE));
+    const c = Number(o.admin_commission ?? (Number(o.total_amount || 0) * getSellerCommissionRate(o.seller_id)));
     return `
       <tr>
         <td><strong>#${escapeHtml(String(o.id).slice(0, 8).toUpperCase())}</strong></td>
@@ -114,21 +113,14 @@ export async function updateSellerApproval(sellerRowId, userId, status) {
     .update({ status })
     .eq('id', sellerRowId)
     .select();
-
   if (error) return showToast(error.message, 'error');
   if (!updatedSeller || updatedSeller.length === 0) {
     return showToast('Blocked by database permissions (0 rows updated). Check Supabase RLS policy for Admin on "sellers".', 'error');
   }
 
   const nextRole = status === 'approved' ? 'seller' : 'buyer';
-  const { error: profErr } = await supabaseClient
-    .from('profiles')
-    .update({ role: nextRole })
-    .eq('id', userId);
-
-  if (profErr) {
-    showToast(`Seller status saved, but profile role failed: ${profErr.message}`, 'warning');
-  }
+  const { error: profErr } = await supabaseClient.from('profiles').update({ role: nextRole }).eq('id', userId);
+  if (profErr) showToast(`Seller status saved, but profile role failed: ${profErr.message}`, 'warning');
 
   try {
     if (status === 'approved') {
@@ -202,7 +194,24 @@ export async function terminateAndDeleteSeller(sellerRowId, userId, shopName) {
   }
 }
 
+export async function toggleSellerCommissionExempt(sellerRowId, exemptState) {
+  const { data, error } = await supabaseClient
+    .from('sellers')
+    .update({ is_commission_exempt: Boolean(exemptState) })
+    .eq('id', sellerRowId)
+    .select();
+
+  if (error) return showToast(error.message, 'error');
+  if (!data || data.length === 0) {
+    return showToast('Blocked by database permissions (0 rows updated). Check Supabase RLS policy for Admin on "sellers".', 'error');
+  }
+
+  showToast(exemptState ? 'Shop set to 0% Commission (Exempt)!' : 'Shop restored to standard 10% Commission.');
+  await loadAdminDashboard();
+}
+
 Object.assign(window, {
   updateSellerApproval,
+  toggleSellerCommissionExempt,
   terminateAndDeleteSeller
 });
