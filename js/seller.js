@@ -1,7 +1,7 @@
 // =========================================================
 // SELLER APPLICATION, SELLER CENTRE (6 TABS), VOUCHERS & INCOME ANALYTICS
 // =========================================================
-import { supabaseClient, COMMISSION_RATE, CATEGORIES, state } from './config.js';
+import { supabaseClient, getSellerCommissionRate, CATEGORIES, state } from './config.js';
 import {
   escapeHtml,
   formatPeso,
@@ -243,7 +243,7 @@ export function renderSellerOrders() {
     const items = Array.isArray(o.items) ? o.items : [];
     const shipFee = Number(o.shipping_fee || 0);
     const prodSub = Number(o.subtotal_amount ?? Math.max(0, Number(o.total_amount || 0) - shipFee));
-    const comm = Number(o.admin_commission ?? (prodSub * COMMISSION_RATE));
+    const comm = Number(o.admin_commission ?? (prodSub * getSellerCommissionRate(o.seller_id || state.currentUser?.id)));
     const netOrder = Number(o.seller_net_earnings ?? (Number(o.total_amount || 0) - comm));
     const canHide = ['delivered', 'cancelled'].includes(o.status);
 
@@ -698,6 +698,9 @@ export function renderSellerIncomeAnalytics() {
     const rawItemsSales = items.reduce((sum, item) => sum + (Number(item.price || 0) * Number(item.qty || 1)), 0);
     const prodSales = Number(o.subtotal_amount ?? Math.max(0, grossTotal - riderShipFee));
     const netProdSales = Math.max(0, prodSales - voucherDiscount);
+    const defaultSellerRate = getSellerCommissionRate(state.currentUser?.id);
+    const orderAdminFee = Number(o.admin_commission ?? (netProdSales * defaultSellerRate));
+    const effectiveOrderRate = netProdSales > 0 ? (orderAdminFee / netProdSales) : defaultSellerRate;
 
     let orderCapital = 0;
     items.forEach(item => {
@@ -718,7 +721,7 @@ export function renderSellerIncomeAnalytics() {
       const itemLineCost = unitCost * qty;
       const shareRatio = rawItemsSales > 0 ? (itemLineSales / rawItemsSales) : (1 / Math.max(1, items.length));
       const effectiveItemSales = Math.max(0, itemLineSales - (voucherDiscount * shareRatio));
-      const itemLineComm = effectiveItemSales * COMMISSION_RATE;
+      const itemLineComm = effectiveItemSales * effectiveOrderRate;
       const itemLineNetProfit = effectiveItemSales - itemLineCost - itemLineComm;
       const itemLineSellerPayout = itemLineCost + itemLineNetProfit;
 
@@ -748,7 +751,7 @@ export function renderSellerIncomeAnalytics() {
       perf.sellerPayout += itemLineSellerPayout;
     });
 
-    const orderAdminFee = Number(o.admin_commission ?? (netProdSales * COMMISSION_RATE));
+
     const orderNetProfit = netProdSales - orderCapital - orderAdminFee;
     const orderSellerPayout = netProdSales - orderAdminFee;
 
@@ -959,7 +962,7 @@ export function toggleProductShippingFeeInput() {
 export function updateProductProfitPreview() {
   const price = Number(document.getElementById('prod-price')?.value || 0);
   const cost = Number(document.getElementById('prod-cost-price')?.value || 0);
-  const comm = price * COMMISSION_RATE;
+  const comm = price * getSellerCommissionRate(state.currentUser?.id);
   const netProfit = price - cost - comm;
 
   const sellEl = document.getElementById('prev-sell-price');
@@ -1335,7 +1338,7 @@ export function renderSellerProductsTable() {
   tbody.innerHTML = myProds.map(p => {
     const price = Number(p.price || 0);
     const cost = Number(p.cost_price || 0);
-    const comm = price * COMMISSION_RATE;
+    const comm = price * getSellerCommissionRate(state.currentUser?.id);
     const netProfit = price - cost - comm;
     const isFree = p.is_free_shipping === true || Number(p.shipping_fee || 0) === 0;
     const stockVal = Number(p.stock ?? 0);
