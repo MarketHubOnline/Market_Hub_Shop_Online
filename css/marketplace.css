@@ -930,8 +930,9 @@
   font-weight: 700;
 }
 
-/* Bottom bar: hidden on desktop, fixed at bottom on mobile */
-.mobile-bottom-nav {
+/* Bottom bar & mobile install button: hidden on desktop */
+.mobile-bottom-nav,
+.header-mobile-install-btn {
   display: none;
 }
 
@@ -963,6 +964,24 @@
   .hero-visual-grid,
   .card-mall-tag,
   .card-pure-tags {
+    display: none !important;
+  }
+
+  .header-mobile-install-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    background: rgba(255, 255, 255, 0.2);
+    border: 1px solid rgba(255, 255, 255, 0.45);
+    color: #ffffff;
+    padding: 0.42rem 0.62rem;
+    border-radius: 8px;
+    font-size: 0.72rem;
+    font-weight: 800;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .header-mobile-install-btn.hidden {
     display: none !important;
   }
 
