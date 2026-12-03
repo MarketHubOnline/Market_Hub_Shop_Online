@@ -719,4 +719,4 @@ Object.assign(window, {
 initPwaHandlers();
 initCategoriesUI();
 loadMarketplaceData();
-loadUserSession();
+loadUserSession({ skipMarketplaceReload: true });
