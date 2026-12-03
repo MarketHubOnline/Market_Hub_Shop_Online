@@ -1,7 +1,7 @@
 // =========================================================
 // MULTI-SELLER CHECKOUT, VOUCHER (DISCOUNT + FREE SHIP), COD & QR PAYMENT
 // =========================================================
-import { supabaseClient, COMMISSION_RATE, state } from './config.js';
+import { supabaseClient, getSellerCommissionRate, state } from './config.js';
 import { escapeHtml, formatPeso, showToast } from './utils.js';
 import { saveCartToStorage, closeCartModal, computeShippingForSellerGroup, toggleCheckoutAddressEdit, ensureShopReadyForBuyer } from './cart.js';
 import { loadMarketplaceData } from './marketplace.js';
@@ -144,7 +144,8 @@ export async function placeOrder() {
       const discountedSubtotal = Math.max(0, rawSubtotal - itemDiscount);
       const finalShippingFee = Math.max(0, rawShippingFee - shippingDiscount);
       const totalAmount = discountedSubtotal + finalShippingFee;
-      const adminCommission = Number((discountedSubtotal * COMMISSION_RATE).toFixed(2));
+      const sellerCommRate = getSellerCommissionRate(sellerId);
+      const adminCommission = Number((discountedSubtotal * sellerCommRate).toFixed(2));
       const sellerNet = Number((totalAmount - adminCommission).toFixed(2));
       const shopName = items[0]?.shop_name || 'Seller Shop';
 
