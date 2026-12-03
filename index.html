@@ -1464,7 +1464,8 @@
     <div class="modal" style="max-width:580px;">
       <div class="row-between no-print" style="margin-bottom:0.75rem;">
         <h3 style="margin:0;color:var(--primary-deep);">🧾 Official Delivery Receipt</h3>
-        <div style="display:flex;gap:0.45rem;">
+        <div style="display:flex;gap:0.45rem;flex-wrap:wrap;">
+          <button class="add-cart-outline sm" onclick="downloadReceiptAsImage()">🖼️ Download Receipt Image</button>
           <button class="shop-cta sm" onclick="window.print()">🖨️ Print Receipt</button>
           <button class="secondary sm" onclick="closeReceiptModal()">✕</button>
         </div>
@@ -1593,7 +1594,7 @@
   <div id="toast-container" class="toast-container"></div>
 
 <!-- Modular ES6 Entry Point -->
-  <script type="module" src="js/chat.js?v=20261203_3"></script>
+  <script type="module" src="js/chat.js?v=20261203_4"></script>
   <script>
     if ('serviceWorker' in navigator) {
       let swRefreshing = false;
