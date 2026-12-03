@@ -2,7 +2,7 @@
 // ACCOUNT CENTER (MY PROFILE, MULTI-ADDRESSES, VOUCHERS, PURCHASES & RECEIPTS)
 // =========================================================
 import { supabaseClient, state } from './config.js';
-import { escapeHtml, formatPeso, uploadCompressedImageToBucket, showToast } from './utils.js';
+import { escapeHtml, formatPeso, getProductImages, uploadCompressedImageToBucket, showToast } from './utils.js';
 import { loadMarketplaceData } from './marketplace.js';
 import { updateAuthUI } from './auth.js';
 
@@ -146,15 +146,25 @@ export async function restoreStockForOrder(order) {
     .eq('id', order.id);
 }
 
+let activePurchaseStage = 'all';
+
 export function openAccountTab(tabName) {
-  ['profile', 'address', 'password', 'purchases', 'vouchers'].forEach(t => {
+  ['hub', 'profile', 'address', 'password', 'purchases', 'vouchers'].forEach(t => {
     document.getElementById(`acct-panel-${t}`)?.classList.toggle('hidden', t !== tabName);
     document.getElementById(`acct-nav-${t}`)?.classList.toggle('active', t === tabName);
   });
 
-  if (tabName === 'profile' || tabName === 'address') populateAccountProfileForm();
+  populateAccountProfileForm();
+  if (tabName === 'hub') {
+    renderMeHubStats();
+    renderMeRecommendedProducts();
+  }
   if (tabName === 'address') renderSavedAddressesList();
   if (tabName === 'vouchers') loadAvailableVouchersWallet();
+  if (tabName === 'purchases') {
+    renderMeHubStats();
+    renderBuyerOrders();
+  }
 }
 
 export function populateAccountProfileForm() {
@@ -467,6 +477,145 @@ export function copyVoucherCode(code) {
   showToast(`Voucher code "${code}" copied! Paste it at Cart Checkout.`);
 }
 
+function getUnratedDeliveredCount() {
+  if (!state.currentUser) return 0;
+  let count = 0;
+  const myReviews = (state.allReviews || []).filter(r => r.buyer_id === state.currentUser.id);
+  (state.buyerOrders || []).forEach(o => {
+    if (o.status !== 'delivered') return;
+    const items = Array.isArray(o.items) ? o.items : [];
+    const hasUnrated = items.some(it =>
+      !myReviews.some(r => String(r.order_id) === String(o.id) && String(r.product_id) === String(it.product_id))
+    );
+    if (hasUnrated) count += 1;
+  });
+  return count;
+}
+
+export function renderMeHubStats() {
+  const orders = state.buyerOrders || [];
+  const toPay = orders.filter(o => o.status === 'pending').length;
+  const toShip = orders.filter(o => o.status === 'confirmed').length;
+  const toReceive = orders.filter(o => o.status === 'shipped').length;
+  const toRate = getUnratedDeliveredCount();
+
+  const setBadge = (id, n) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.textContent = n;
+    el.classList.toggle('hidden', n <= 0);
+  };
+
+  setBadge('badge-to-pay', toPay);
+  setBadge('badge-to-ship', toShip);
+  setBadge('badge-to-receive', toReceive);
+  setBadge('badge-to-rate', toRate);
+  setBadge('purch-badge-to-pay', toPay);
+  setBadge('purch-badge-to-ship', toShip);
+  setBadge('purch-badge-to-receive', toReceive);
+  setBadge('purch-badge-to-rate', toRate);
+
+  const rolePill = document.getElementById('me-header-role-pill');
+  if (rolePill) {
+    const role = String(state.currentProfile?.role || 'buyer').toUpperCase();
+    rolePill.textContent = state.currentSellerRecord?.status === 'approved' ? 'SELLER' : role;
+  }
+
+  // Review / Notification Banner
+  const pushBanner = document.getElementById('me-review-push-banner');
+  const pushText = document.getElementById('me-review-push-text');
+  const pushBtn = document.getElementById('me-review-push-action');
+  if (pushBanner && pushText && pushBtn) {
+    if (toRate > 0) {
+      pushBanner.classList.remove('hidden');
+      pushText.textContent = `You have ${toRate} delivered order${toRate > 1 ? 's' : ''} waiting for a product review!`;
+      pushBtn.textContent = '⭐ Rate Now';
+      pushBtn.dataset.mode = 'rate';
+    } else if ('Notification' in window && Notification.permission === 'default') {
+      pushBanner.classList.remove('hidden');
+      pushText.textContent = 'Allow notifications to get instant alerts on your order status and product reviews.';
+      pushBtn.textContent = 'Allow';
+      pushBtn.dataset.mode = 'notif';
+    } else {
+      pushBanner.classList.add('hidden');
+    }
+  }
+}
+
+export async function handleMeNotifBannerAction() {
+  const btn = document.getElementById('me-review-push-action');
+  const mode = btn?.dataset?.mode || 'rate';
+  if (mode === 'rate') {
+    filterBuyerOrdersByStage('to-rate');
+  } else if ('Notification' in window) {
+    const perm = await Notification.requestPermission();
+    if (perm === 'granted') {
+      showToast('Order & review notifications enabled!');
+    }
+    renderMeHubStats();
+  }
+}
+
+export function filterBuyerOrdersByStage(stage = 'all') {
+  activePurchaseStage = stage;
+  openAccountTab('purchases');
+  ['to-pay', 'to-ship', 'to-receive', 'to-rate'].forEach(s => {
+    document.getElementById(`purch-pill-${s}`)?.classList.toggle('active', stage === s);
+  });
+  renderBuyerOrders();
+}
+
+export function renderMeRecommendedProducts() {
+  const grid = document.getElementById('me-you-may-also-like-grid');
+  if (!grid) return;
+  const approvedSellerIds = new Set((state.allSellers || []).map(s => s.user_id));
+  const prods = (state.allProducts || []).filter(p => approvedSellerIds.has(p.seller_id)).slice(0, 8);
+
+  if (!prods.length) {
+    grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1;">No products available yet.</div>`;
+    return;
+  }
+
+  grid.innerHTML = prods.map(p => {
+    const imgs = getProductImages(p);
+    const stockNum = Number(p.stock ?? 99);
+    const outOfStock = stockNum <= 0;
+    const freeShip = p.is_free_shipping === true || Number(p.shipping_fee || 0) === 0;
+    const liveShopName = state.allSellers.find(s => s.user_id === p.seller_id)?.shop_name;
+    const shopName = liveShopName || p.shop_name || 'Verified Shop';
+
+    return `
+      <div class="card" onclick="openExpandedProduct('${escapeHtml(p.id)}')">
+        <div class="card-img-wrap">
+          <img src="${escapeHtml(imgs[0])}" alt="${escapeHtml(p.title)}" loading="lazy" />
+          ${outOfStock
+            ? `<span class="card-top-badge soldout">SOLD OUT</span>`
+            : `<span class="card-top-badge">Stock: ${stockNum}</span>`}
+          <div class="card-bottom-overlay">🏪 ${escapeHtml(shopName)}</div>
+        </div>
+        <div class="card-pure-body">
+          <h3 class="card-pure-title">${escapeHtml(p.title)}</h3>
+          <div class="card-pure-footer">
+            <span class="card-pure-price">${formatPeso(p.price)}</span>
+            <span class="card-pure-sold">${Number(p.sold_count || 0)} sold</span>
+          </div>
+          <div style="font-size:0.68rem;color:${freeShip ? '#15803d' : 'var(--muted)'};font-weight:600;">
+            ${freeShip ? '🚚 Free Delivery' : `🚚 Delivery ${formatPeso(p.shipping_fee)}`}
+          </div>
+          <div class="card-quick-actions" onclick="event.stopPropagation()">
+            <button type="button" class="add-cart-outline" ${outOfStock ? 'disabled' : ''} onclick="addToCartById('${escapeHtml(p.id)}', 1)">
+              🛒 Add
+            </button>
+            <button type="button" class="shop-cta" ${outOfStock ? 'disabled' : ''} onclick="quickBuyNowById('${escapeHtml(p.id)}')">
+              ⚡ Buy
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
 export async function loadBuyerOrders() {
   if (!supabaseClient || !state.currentUser) return;
   populateAccountProfileForm();
@@ -479,6 +628,8 @@ export async function loadBuyerOrders() {
 
   if (error) return showToast(error.message, 'error');
   state.buyerOrders = data || [];
+  renderMeHubStats();
+  renderMeRecommendedProducts();
   renderBuyerOrders();
 }
 
@@ -486,13 +637,29 @@ export function renderBuyerOrders() {
   const container = document.getElementById('buyer-orders-list');
   if (!container) return;
 
-  if (!state.buyerOrders.length) {
-    container.innerHTML = `<div class="empty-state">You have no orders yet. Start shopping in the Marketplace!</div>`;
+  const myReviews = (state.allReviews || []).filter(r => r.buyer_id === state.currentUser?.id);
+  let filteredOrders = state.buyerOrders;
+  if (activePurchaseStage === 'to-pay') filteredOrders = state.buyerOrders.filter(o => o.status === 'pending');
+  else if (activePurchaseStage === 'to-ship') filteredOrders = state.buyerOrders.filter(o => o.status === 'confirmed');
+  else if (activePurchaseStage === 'to-receive') filteredOrders = state.buyerOrders.filter(o => o.status === 'shipped');
+  else if (activePurchaseStage === 'to-rate') {
+    filteredOrders = state.buyerOrders.filter(o => {
+      if (o.status !== 'delivered') return false;
+      const items = Array.isArray(o.items) ? o.items : [];
+      return items.some(it => !myReviews.some(r => String(r.order_id) === String(o.id) && String(r.product_id) === String(it.product_id)));
+    });
+  }
+
+  if (!filteredOrders.length) {
+    const emptyMsg = activePurchaseStage === 'all'
+      ? 'You have no orders yet. Start shopping in the Marketplace!'
+      : 'No orders in this status right now.';
+    container.innerHTML = `<div class="empty-state">${emptyMsg}</div>`;
     return;
   }
 
   const steps = ['pending', 'confirmed', 'shipped', 'delivered'];
-  const deletableCount = state.buyerOrders.filter(o => canDeleteOrderHistory(o)).length;
+  const deletableCount = filteredOrders.filter(o => canDeleteOrderHistory(o)).length;
 
   const historyToolbarHtml = `
     <div class="row-between" style="margin-bottom:0.75rem;padding:0.65rem 0.9rem;background:#f8fafc;border:1px solid var(--border);border-radius:8px;gap:0.5rem;flex-wrap:wrap;">
@@ -510,7 +677,7 @@ export function renderBuyerOrders() {
     </div>
   `;
 
-  const ordersHtml = state.buyerOrders.map(o => {
+  const ordersHtml = filteredOrders.map(o => {
     const isCancelled = o.status === 'cancelled';
     const curIdx = steps.indexOf(o.status);
     const itemsList = Array.isArray(o.items) ? o.items : [];
@@ -938,6 +1105,8 @@ export function downloadReceiptAsImage() {
 
 Object.assign(window, {
   openAccountTab,
+  filterBuyerOrdersByStage,
+  handleMeNotifBannerAction,
   handleProfileAvatarUpload,
   saveUserProfile,
   selectAddressLabelPreset,
