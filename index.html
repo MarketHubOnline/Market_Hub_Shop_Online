@@ -4,6 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>MarketHub — Fresh Local Market &amp; Gadgets</title>
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="MarketHub — Fresh Local Market &amp; Gadgets" />
+  <meta property="og:description" content="Shop fresh farm produce, smartphones, gadgets, and verified local shops with fast barangay delivery." />
 
 <!-- PWA & Mobile App Manifest + Theme -->
   <link rel="manifest" href="manifest.json" />
@@ -147,6 +150,7 @@
           </div>
         </div>
         <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+          <button id="selected-shop-share-btn" class="add-cart-outline sm" onclick="shareSelectedShop()">🔗 Share Shop</button>
           <button id="selected-shop-chat-btn" class="secondary sm" onclick="openSelectedShopChat()">💬 Chat Seller</button>
           <button class="secondary sm" onclick="clearShopFilter()">← Back to All Shops</button>
         </div>
@@ -293,6 +297,9 @@
             <button id="pdp-chat-btn" class="secondary" onclick="openChatFromPdp()">
               💬 Chat Seller
             </button>
+            <button id="pdp-share-btn" class="secondary" onclick="sharePdpProduct()">
+              🔗 Share
+            </button>
           </div>
         </div>
       </div>
@@ -391,6 +398,7 @@
           <p id="seller-shop-subtitle" style="margin:0.15rem 0 0;font-size:0.84rem;color:var(--muted);">Manage your store orders, live product catalog, shop vouchers, profit analytics, and delivery settings.</p>
         </div>
         <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+          <button class="add-cart-outline sm" onclick="shareSellerShopLink()">🔗 Share My Shop</button>
           <button class="shop-cta sm" onclick="openSellerToAdminChat()">🛡️ Chat Admin</button>
           <button class="secondary sm" onclick="switchView('marketplace')">← Back to Marketplace</button>
         </div>
@@ -1690,7 +1698,7 @@
   <div id="toast-container" class="toast-container"></div>
 
 <!-- Modular ES6 Entry Point -->
-  <script type="module" src="js/chat.js?v=20261203_10"></script>
+  <script type="module" src="js/chat.js?v=20261203_11"></script>
   <script>
     if ('serviceWorker' in navigator) {
       let swRefreshing = false;
