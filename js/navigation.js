@@ -57,7 +57,7 @@ export async function switchView(viewName, subTab = null) {
     if (viewName === 'seller') await loadSellerDashboard();
     if (viewName === 'admin') await loadAdminDashboard();
     if (viewName === 'orders') {
-      openAccountTab(subTab || 'purchases');
+      openAccountTab(subTab || 'hub');
       await loadBuyerOrders();
     }
   } catch (err) {
