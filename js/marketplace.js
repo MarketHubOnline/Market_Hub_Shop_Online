@@ -2,7 +2,7 @@
 // MARKETPLACE CATEGORIES, SHOPS MALL STRIP, SORTING & GRID
 // =========================================================
 import { supabaseClient, CATEGORIES, state } from './config.js';
-import { escapeHtml, formatPeso, getProductImages } from './utils.js';
+import { escapeHtml, formatPeso, getProductImages, showToast } from './utils.js';
 import { switchView } from './navigation.js';
 import { openDirectChat } from './chat.js';
 
@@ -131,6 +131,7 @@ export async function loadMarketplaceData() {
     state.allReviews = revs || [];
     renderVerifiedShops();
     renderProducts();
+    handleDeepLinkFromUrl();
   } catch (err) {
     console.error(err);
   }
@@ -183,8 +184,87 @@ export function renderVerifiedShops() {
   }
 }
 
+let deepLinkProcessed = false;
+
+function syncShopUrlParam(shopId) {
+  try {
+    const url = new URL(window.location.href);
+    url.searchParams.delete('product');
+    if (shopId && shopId !== 'all') url.searchParams.set('shop', shopId);
+    else url.searchParams.delete('shop');
+    window.history.replaceState({}, '', url.toString());
+  } catch (_) {}
+}
+
+function handleDeepLinkFromUrl() {
+  if (deepLinkProcessed) return;
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const prodId = params.get('product');
+    const shopId = params.get('shop');
+
+    if (prodId) {
+      const exists = state.allProducts.some(p => String(p.id) === String(prodId));
+      if (exists && typeof window.openExpandedProduct === 'function') {
+        deepLinkProcessed = true;
+        window.openExpandedProduct(prodId);
+        return;
+      }
+    }
+
+    if (shopId) {
+      const shopExists = state.allSellers.some(s => String(s.user_id) === String(shopId));
+      if (shopExists) {
+        deepLinkProcessed = true;
+        state.selectedShopId = shopId;
+        updateShopSelectionUI();
+        renderVerifiedShops();
+        renderProducts();
+      }
+    }
+  } catch (_) {}
+}
+
+export async function shareShopLink(sellerUserId) {
+  if (!sellerUserId || sellerUserId === 'all') return;
+  const shop = state.allSellers.find(s => s.user_id === sellerUserId);
+  const shopName = shop?.shop_name || 'MarketHub Shop';
+
+  const urlObj = new URL(window.location.href);
+  urlObj.searchParams.delete('product');
+  urlObj.searchParams.set('shop', String(sellerUserId));
+  const shareUrl = urlObj.toString();
+
+  if (navigator.share) {
+    try {
+      await navigator.share({
+        title: `${shopName} on MarketHub`,
+        text: `Shop fresh items & deals from ${shopName} on MarketHub!`,
+        url: shareUrl
+      });
+      return;
+    } catch (err) {
+      if (err?.name === 'AbortError') return;
+    }
+  }
+
+  try {
+    await navigator.clipboard.writeText(shareUrl);
+    showToast(`Shop link for "${shopName}" copied! Pwede nang i-share sa socmed.`);
+  } catch (_) {
+    window.prompt('Copy this shop link to share:', shareUrl);
+  }
+}
+
+export function shareSelectedShop() {
+  if (state.selectedShopId && state.selectedShopId !== 'all') {
+    shareShopLink(state.selectedShopId);
+  }
+}
+
 export function selectShopFilter(sellerUserId) {
   state.selectedShopId = (state.selectedShopId === sellerUserId) ? 'all' : sellerUserId;
+  syncShopUrlParam(state.selectedShopId);
   updateShopSelectionUI();
   renderVerifiedShops();
   renderProducts();
@@ -192,6 +272,7 @@ export function selectShopFilter(sellerUserId) {
 
 export function handleShopDropdownChange() {
   state.selectedShopId = document.getElementById('shop-filter').value;
+  syncShopUrlParam(state.selectedShopId);
   updateShopSelectionUI();
   renderVerifiedShops();
   renderProducts();
@@ -199,6 +280,7 @@ export function handleShopDropdownChange() {
 
 export function clearShopFilter() {
   state.selectedShopId = 'all';
+  syncShopUrlParam('all');
   updateShopSelectionUI();
   renderVerifiedShops();
   renderProducts();
@@ -344,6 +426,8 @@ Object.assign(window, {
   selectShopFilter,
   handleShopDropdownChange,
   clearShopFilter,
+  shareShopLink,
+  shareSelectedShop,
   openSelectedShopChat,
   renderProducts
 });
