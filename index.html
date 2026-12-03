@@ -427,7 +427,10 @@
           <h2 style="margin:0;color:var(--primary-deep);">🏪 Seller Centre</h2>
           <p id="seller-shop-subtitle" style="margin:0.15rem 0 0;font-size:0.84rem;color:var(--muted);">Manage your store orders, live product catalog, shop vouchers, profit analytics, and delivery settings.</p>
         </div>
-        <button class="secondary sm" onclick="switchView('marketplace')">← Back to Marketplace</button>
+        <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+          <button class="shop-cta sm" onclick="openSellerToAdminChat()">🛡️ Chat Admin</button>
+          <button class="secondary sm" onclick="switchView('marketplace')">← Back to Marketplace</button>
+        </div>
       </div>
 
       <div class="seller-menu-bar">
@@ -983,7 +986,10 @@
           <h2 style="margin:0;color:var(--primary-deep);">🛡️ Admin Control Panel</h2>
           <p style="margin:0.15rem 0 0;font-size:0.84rem;color:var(--muted);">Approve seller applications, monitor platform-wide 10% commission revenue, and manage users.</p>
         </div>
-        <button class="secondary sm" onclick="switchView('marketplace')">← Back to Marketplace</button>
+        <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+          <button class="shop-cta sm" onclick="openChatHub('seller_admin')">💬 Seller Messages</button>
+          <button class="secondary sm" onclick="switchView('marketplace')">← Back to Marketplace</button>
+        </div>
       </div>
 
       <div class="kpi-grid">
@@ -1422,25 +1428,49 @@
     </div>
   </div>
 
-  <!-- MODAL 5: LIVE CHAT -->
+  <!-- MODAL 5: LIVE CHAT (SEPARATE CHANNELS, IMAGE ATTACHMENT & PER-USER DELETE) -->
   <div id="chat-modal" class="modal-backdrop hidden" onclick="if(event.target===this) closeChatModal()">
     <div class="modal chat-modal-box">
       <div class="chat-header-bar">
         <div>
           <strong id="chat-modal-title" style="font-size:0.96rem;">💬 MarketHub Messages</strong>
-          <div id="chat-modal-sub" style="font-size:0.74rem;opacity:0.9;">Direct Buyer &amp; Seller Chat</div>
+          <div id="chat-modal-sub" style="font-size:0.74rem;opacity:0.9;">Buyer ↔ Seller Store Chat</div>
         </div>
         <button class="sm" style="background:rgba(255,255,255,0.2);color:#fff;" onclick="closeChatModal()">✕</button>
       </div>
+
+      <div class="chat-channel-tabs">
+        <button type="button" id="chat-tab-buyer-seller" class="chat-channel-tab active" onclick="switchChatChannel('buyer_seller')">
+          🛍️ Buyer ↔ Seller <span id="chat-tab-badge-buyer-seller" class="notif-badge hidden">0</span>
+        </button>
+        <button type="button" id="chat-tab-seller-admin" class="chat-channel-tab hidden" onclick="switchChatChannel('seller_admin')">
+          🛡️ Seller ↔ Admin <span id="chat-tab-badge-seller-admin" class="notif-badge hidden">0</span>
+        </button>
+      </div>
+
       <div class="chat-body-split">
         <div id="chat-threads-list" class="chat-threads-col"></div>
         <div class="chat-messages-col">
+          <div id="chat-thread-toolbar" class="chat-thread-toolbar hidden">
+            <span id="chat-active-partner-label" style="font-size:0.78rem;font-weight:700;color:var(--primary-deep);">Conversation</span>
+            <button type="button" class="danger-outline sm" onclick="deleteActiveChatHistory()" title="Delete this conversation from your view only">🗑️ Delete History</button>
+          </div>
+
           <div id="chat-messages-feed" class="chat-messages-feed">
             <div style="text-align:center;color:var(--muted);font-size:0.82rem;margin-top:2rem;">Select a conversation to start messaging.</div>
           </div>
+
+          <div id="chat-attachment-preview" class="chat-attachment-preview hidden">
+            <img id="chat-attachment-thumb" src="" alt="Preview" />
+            <span id="chat-attachment-name" style="font-size:0.76rem;font-weight:600;color:var(--text-secondary);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Image ready</span>
+            <button type="button" class="danger-outline sm" onclick="clearChatAttachment()">✕ Remove</button>
+          </div>
+
           <form class="chat-input-bar" onsubmit="sendChatMessage(event)">
-            <input type="text" id="chat-message-input" placeholder="Type your message to seller/buyer..." autocomplete="off" />
-            <button type="submit" class="shop-cta">Send</button>
+            <input type="file" id="chat-image-input" accept="image/*" class="hidden" onchange="handleChatImageSelect(event)" />
+            <button type="button" class="secondary chat-attach-btn" onclick="triggerChatImagePicker()" title="Attach receipt or photo">📷</button>
+            <input type="text" id="chat-message-input" placeholder="Type a message or attach a receipt..." autocomplete="off" />
+            <button type="submit" id="chat-send-btn" class="shop-cta">Send</button>
           </form>
         </div>
       </div>
