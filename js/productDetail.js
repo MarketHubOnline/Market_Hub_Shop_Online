@@ -2,7 +2,7 @@
 // EXPANDED PRODUCT DETAIL PAGE (PDP) & REVIEWS DISPLAY
 // ========================================================
 import { state } from './config.js';
-import { escapeHtml, formatPeso, getProductImages } from './utils.js';
+import { escapeHtml, formatPeso, getProductImages, showToast } from './utils.js';
 import { switchView } from './navigation.js';
 import { selectCategory, updateShopSelectionUI, renderVerifiedShops, renderProducts } from './marketplace.js';
 import { openDirectChat } from './chat.js';
@@ -11,6 +11,52 @@ import { ensureShopReadyForBuyer } from './cart.js';
 
 let pdpActiveVariants = [];
 let pdpSelectedVariantIdx = -1;
+
+function syncUrlParam(key, value) {
+  try {
+    const url = new URL(window.location.href);
+    url.searchParams.delete('product');
+    url.searchParams.delete('shop');
+    if (key && value) url.searchParams.set(key, String(value));
+    window.history.replaceState({}, '', url.toString());
+  } catch (_) {}
+}
+
+export async function shareProductLink(productId) {
+  const prod = state.allProducts.find(p => String(p.id) === String(productId));
+  if (!prod) return;
+
+  const urlObj = new URL(window.location.href);
+  urlObj.searchParams.delete('shop');
+  urlObj.searchParams.set('product', String(prod.id));
+  const shareUrl = urlObj.toString();
+
+  const seller = state.allSellers.find(s => s.user_id === prod.seller_id);
+  const shopName = seller?.shop_name || prod.shop_name || 'MarketHub';
+  const shareTitle = `${prod.title} — ${formatPeso(prod.price)}`;
+  const shareText = `Check out "${prod.title}" (${formatPeso(prod.price)}) from ${shopName} on MarketHub!`;
+
+  if (navigator.share) {
+    try {
+      await navigator.share({ title: shareTitle, text: shareText, url: shareUrl });
+      return;
+    } catch (err) {
+      if (err?.name === 'AbortError') return;
+    }
+  }
+
+  try {
+    await navigator.clipboard.writeText(shareUrl);
+    showToast('Product link copied! I-paste na sa Facebook, Messenger, o TikTok.');
+  } catch (_) {
+    window.prompt('Copy this product link to share:', shareUrl);
+  }
+}
+
+export function sharePdpProduct() {
+  if (!state.activePdpProduct) return;
+  shareProductLink(state.activePdpProduct.id);
+}
 
 export function selectPdpVariant(idx) {
   if (!state.activePdpProduct || !Array.isArray(pdpActiveVariants) || !pdpActiveVariants[idx]) return;
@@ -88,6 +134,7 @@ export function openExpandedProduct(productId) {
   if (!prod) return;
   state.activePdpProduct = prod;
   state.reviewStarFilter = 'all';
+  syncUrlParam('product', prod.id);
 
   const seller = state.allSellers.find(s => s.user_id === prod.seller_id);
   const shopName = seller?.shop_name || prod.shop_name || 'Verified Seller';
@@ -185,6 +232,7 @@ export function openExpandedProduct(productId) {
 
 export function closeExpandedProduct() {
   state.activePdpProduct = null;
+  syncUrlParam(state.selectedShopId !== 'all' ? 'shop' : null, state.selectedShopId !== 'all' ? state.selectedShopId : null);
   switchView('marketplace');
 }
 
@@ -218,12 +266,14 @@ export function clampPdpQty() {
 
 export function filterByPdpCategory() {
   if (!state.activePdpProduct) return;
+  syncUrlParam(null, null);
   selectCategory(state.activePdpProduct.category || 'All Categories');
 }
 
 export function filterByPdpShop() {
   if (!state.activePdpProduct) return;
   state.selectedShopId = state.activePdpProduct.seller_id;
+  syncUrlParam('shop', state.selectedShopId);
   updateShopSelectionUI();
   renderVerifiedShops();
   switchView('marketplace');
@@ -287,6 +337,8 @@ export function renderPdpReviews() {
 Object.assign(window, {
   openExpandedProduct,
   closeExpandedProduct,
+  shareProductLink,
+  sharePdpProduct,
   selectPdpThumb,
   adjustPdpQty,
   clampPdpQty,
