@@ -1,5 +1,5 @@
 // =========================================================
-// ACCOUNT CENTER (MY PROFILE, VOUCHERS, PURCHASES & RECEIPTS)
+// ACCOUNT CENTER (MY PROFILE, MULTI-ADDRESSES, VOUCHERS, PURCHASES & RECEIPTS)
 // =========================================================
 import { supabaseClient, state } from './config.js';
 import { escapeHtml, formatPeso, uploadCompressedImageToBucket, showToast } from './utils.js';
@@ -8,6 +8,105 @@ import { updateAuthUI } from './auth.js';
 
 let tempProfileAvatarUrl = '';
 const DELETABLE_ORDER_STATUSES = ['delivered', 'cancelled'];
+
+function getAddressStorageKey() {
+  return state.currentUser?.id
+    ? `markethub_addresses_${state.currentUser.id}`
+    : 'markethub_addresses_guest';
+}
+
+export function getAddressLabelIcon(label = 'Home') {
+  const clean = String(label || 'Home').toLowerCase();
+  if (clean === 'office' || clean === 'work') return '🏢';
+  if (clean === 'home') return '🏠';
+  return '📍';
+}
+
+export function getUserSavedAddresses() {
+  if (!state.currentUser) return [];
+  let list = [];
+  if (Array.isArray(state.currentProfile?.saved_addresses) && state.currentProfile.saved_addresses.length) {
+    list = [...state.currentProfile.saved_addresses];
+  } else {
+    try {
+      const raw = localStorage.getItem(getAddressStorageKey());
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) list = parsed;
+      }
+    } catch (_) {}
+  }
+
+  const prof = state.currentProfile || {};
+  if (!list.length && prof.default_barangay && prof.default_address) {
+    list = [{
+      id: 'addr_default',
+      label: 'Home',
+      recipient_name: prof.full_name || prof.username || '',
+      phone: prof.phone || '',
+      barangay: prof.default_barangay,
+      address: prof.default_address,
+      is_default: true
+    }];
+    localStorage.setItem(getAddressStorageKey(), JSON.stringify(list));
+  }
+
+  return list;
+}
+
+export function getDefaultUserAddress() {
+  const list = getUserSavedAddresses();
+  return list.find(a => a.is_default) || list[0] || null;
+}
+
+export async function persistUserAddresses(list) {
+  const normalized = (list || []).map((a, idx) => ({
+    id: a.id || `addr_${Date.now()}_${idx}`,
+    label: a.label || 'Home',
+    recipient_name: String(a.recipient_name || '').trim(),
+    phone: String(a.phone || '').trim(),
+    barangay: String(a.barangay || '').trim(),
+    address: String(a.address || '').trim(),
+    is_default: Boolean(a.is_default)
+  }));
+
+  if (normalized.length && !normalized.some(a => a.is_default)) {
+    normalized[0].is_default = true;
+  }
+
+  localStorage.setItem(getAddressStorageKey(), JSON.stringify(normalized));
+  if (state.currentProfile) {
+    state.currentProfile.saved_addresses = normalized;
+  }
+
+  const def = normalized.find(a => a.is_default) || normalized[0] || null;
+  if (supabaseClient && state.currentUser && def) {
+    const baseUpdates = {
+      default_barangay: def.barangay,
+      default_address: def.address
+    };
+    if (def.phone) baseUpdates.phone = def.phone;
+    if (def.recipient_name) baseUpdates.full_name = def.recipient_name;
+
+    await supabaseClient
+      .from('profiles')
+      .update(baseUpdates)
+      .eq('id', state.currentUser.id);
+
+    // Try syncing saved_addresses jsonb column if present in Supabase
+    await supabaseClient
+      .from('profiles')
+      .update({ saved_addresses: normalized })
+      .eq('id', state.currentUser.id)
+      .then(() => {})
+      .catch(() => {});
+
+    if (state.currentProfile) {
+      Object.assign(state.currentProfile, baseUpdates);
+    }
+  }
+  return normalized;
+}
 
 export function canDeleteOrderHistory(order) {
   const st = String(order?.status || '').toLowerCase().trim();
@@ -54,6 +153,7 @@ export function openAccountTab(tabName) {
   });
 
   if (tabName === 'profile' || tabName === 'address') populateAccountProfileForm();
+  if (tabName === 'address') renderSavedAddressesList();
   if (tabName === 'vouchers') loadAvailableVouchersWallet();
 }
 
@@ -79,11 +179,11 @@ export function populateAccountProfileForm() {
   tempProfileAvatarUrl = prof.avatar_url || '';
   refreshProfileAvatarUI(fullName);
 
-  // Default Address fields
-  const brgyEl = document.getElementById('prof-default-barangay');
-  const addrEl = document.getElementById('prof-default-address');
-  if (brgyEl) brgyEl.value = prof.default_barangay || '';
-  if (addrEl) addrEl.value = prof.default_address || '';
+  // Pre-fill new address form recipient/phone if blank
+  const addrNameEl = document.getElementById('addr-book-name');
+  const addrPhoneEl = document.getElementById('addr-book-phone');
+  if (addrNameEl && !addrNameEl.value) addrNameEl.value = fullName;
+  if (addrPhoneEl && !addrPhoneEl.value) addrPhoneEl.value = prof.phone || '';
 }
 
 function refreshProfileAvatarUI(displayName) {
@@ -153,26 +253,135 @@ export async function saveUserProfile(e) {
   showToast('My Profile saved successfully!');
 }
 
-export async function saveUserDefaultAddress(e) {
+// =========================================================
+// MULTI-ADDRESS BOOK (HOME / OFFICE / OTHER)
+// =========================================================
+export function renderSavedAddressesList() {
+  const container = document.getElementById('saved-addresses-list');
+  if (!container) return;
+
+  const list = getUserSavedAddresses();
+  if (!list.length) {
+    container.innerHTML = `<div style="padding:1rem;background:#f8fafc;border:1px dashed var(--border);border-radius:8px;text-align:center;font-size:0.82rem;color:var(--muted);margin-bottom:1rem;">No saved addresses yet. Add your Home or Office address below!</div>`;
+    return;
+  }
+
+  container.innerHTML = list.map(a => `
+    <div style="border:1.5px solid ${a.is_default ? 'var(--primary)' : 'var(--border)'};background:${a.is_default ? '#f0fdf4' : '#ffffff'};border-radius:8px;padding:0.85rem 1rem;margin-bottom:0.65rem;display:flex;justify-content:space-between;align-items:flex-start;gap:0.75rem;flex-wrap:wrap;">
+      <div style="min-width:0;flex:1;">
+        <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;margin-bottom:0.25rem;">
+          <span class="badge ${a.label === 'Office' ? 'ship-paid' : 'seller'}">${getAddressLabelIcon(a.label)} ${escapeHtml(a.label || 'Home')}</span>
+          ${a.is_default ? '<span class="badge status-delivered">Default</span>' : ''}
+          <strong style="font-size:0.88rem;">${escapeHtml(a.recipient_name || 'Recipient')}</strong>
+          <span style="font-size:0.8rem;color:var(--muted);">(${escapeHtml(a.phone || '')})</span>
+        </div>
+        <div style="font-size:0.83rem;color:var(--text-secondary);">
+          📍 <strong>${escapeHtml(a.barangay)}</strong> — ${escapeHtml(a.address)}
+        </div>
+      </div>
+      <div style="display:flex;gap:0.35rem;flex-wrap:wrap;flex-shrink:0;">
+        ${!a.is_default ? `<button type="button" class="secondary sm" onclick="setDefaultSavedAddress('${escapeHtml(a.id)}')">Set Default</button>` : ''}
+        <button type="button" class="secondary sm" onclick="editSavedAddress('${escapeHtml(a.id)}')">✏️ Edit</button>
+        <button type="button" class="danger-outline sm" onclick="deleteSavedAddress('${escapeHtml(a.id)}')">🗑️</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+export function selectAddressLabelPreset(labelVal) {
+  const sel = document.getElementById('addr-book-label');
+  if (sel) sel.value = labelVal;
+  document.querySelectorAll('.addr-label-pill').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.label === labelVal);
+  });
+}
+
+export async function saveAddressBookEntry(e) {
   e.preventDefault();
-  if (!supabaseClient || !state.currentUser) return;
+  if (!state.currentUser) return;
 
-  const updates = {
-    phone: document.getElementById('prof-phone').value.trim(),
-    default_barangay: document.getElementById('prof-default-barangay').value.trim(),
-    default_address: document.getElementById('prof-default-address').value.trim()
-  };
+  const editId = document.getElementById('addr-book-edit-id')?.value || '';
+  const label = document.getElementById('addr-book-label')?.value || 'Home';
+  const recipient_name = document.getElementById('addr-book-name')?.value.trim() || '';
+  const phone = document.getElementById('addr-book-phone')?.value.trim() || '';
+  const barangay = document.getElementById('addr-book-barangay')?.value.trim() || '';
+  const address = document.getElementById('addr-book-street')?.value.trim() || '';
+  const is_default = Boolean(document.getElementById('addr-book-is-default')?.checked);
 
-  const { data, error } = await supabaseClient
-    .from('profiles')
-    .update(updates)
-    .eq('id', state.currentUser.id)
-    .select()
-    .single();
+  if (!recipient_name || !phone || !barangay || !address) {
+    return showToast('Please complete Name, Phone, Barangay, and Street Address.', 'warning');
+  }
 
-  if (error) return showToast(error.message, 'error');
-  state.currentProfile = { ...state.currentProfile, ...data };
-  showToast('Default delivery address saved!');
+  let list = getUserSavedAddresses();
+  if (is_default || !list.length) {
+    list = list.map(a => ({ ...a, is_default: false }));
+  }
+
+  if (editId) {
+    list = list.map(a => String(a.id) === String(editId)
+      ? { ...a, label, recipient_name, phone, barangay, address, is_default: is_default || a.is_default }
+      : a);
+  } else {
+    list.push({
+      id: `addr_${Date.now()}`,
+      label,
+      recipient_name,
+      phone,
+      barangay,
+      address,
+      is_default: is_default || list.length === 0
+    });
+  }
+
+  await persistUserAddresses(list);
+  resetAddressBookForm();
+  renderSavedAddressesList();
+  showToast(editId ? 'Address updated!' : `Saved "${label}" address!`);
+}
+
+export function editSavedAddress(addrId) {
+  const list = getUserSavedAddresses();
+  const item = list.find(a => String(a.id) === String(addrId));
+  if (!item) return;
+
+  document.getElementById('addr-book-edit-id').value = item.id;
+  selectAddressLabelPreset(item.label || 'Home');
+  document.getElementById('addr-book-name').value = item.recipient_name || '';
+  document.getElementById('addr-book-phone').value = item.phone || '';
+  document.getElementById('addr-book-barangay').value = item.barangay || '';
+  document.getElementById('addr-book-street').value = item.address || '';
+  document.getElementById('addr-book-is-default').checked = Boolean(item.is_default);
+  document.getElementById('addr-book-submit-btn').textContent = '💾 Update Address';
+  document.getElementById('addr-book-cancel-btn')?.classList.remove('hidden');
+}
+
+export function resetAddressBookForm() {
+  document.getElementById('addr-book-edit-id').value = '';
+  selectAddressLabelPreset('Home');
+  const prof = state.currentProfile || {};
+  document.getElementById('addr-book-name').value = prof.full_name || '';
+  document.getElementById('addr-book-phone').value = prof.phone || '';
+  document.getElementById('addr-book-barangay').value = '';
+  document.getElementById('addr-book-street').value = '';
+  document.getElementById('addr-book-is-default').checked = false;
+  document.getElementById('addr-book-submit-btn').textContent = '➕ Save New Address';
+  document.getElementById('addr-book-cancel-btn')?.classList.add('hidden');
+}
+
+export async function setDefaultSavedAddress(addrId) {
+  let list = getUserSavedAddresses();
+  list = list.map(a => ({ ...a, is_default: String(a.id) === String(addrId) }));
+  await persistUserAddresses(list);
+  renderSavedAddressesList();
+  showToast('Default delivery address updated!');
+}
+
+export async function deleteSavedAddress(addrId) {
+  if (!confirm('Remove this saved address?')) return;
+  let list = getUserSavedAddresses().filter(a => String(a.id) !== String(addrId));
+  await persistUserAddresses(list);
+  renderSavedAddressesList();
+  showToast('Address removed.');
 }
 
 export async function changeUserPassword(e) {
@@ -541,7 +750,12 @@ Object.assign(window, {
   openAccountTab,
   handleProfileAvatarUpload,
   saveUserProfile,
-  saveUserDefaultAddress,
+  selectAddressLabelPreset,
+  saveAddressBookEntry,
+  editSavedAddress,
+  resetAddressBookForm,
+  setDefaultSavedAddress,
+  deleteSavedAddress,
   changeUserPassword,
   loadAvailableVouchersWallet,
   copyVoucherCode,
