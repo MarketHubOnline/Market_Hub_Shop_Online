@@ -202,8 +202,8 @@ export function renderSellerOrders() {
     <div class="row-between" style="margin-bottom:0.75rem;padding:0.6rem 0.85rem;background:${showHiddenSellerOrders ? '#fffbeb' : '#f8fafc'};border:1px solid ${showHiddenSellerOrders ? '#fde68a' : 'var(--border)'};border-radius:8px;gap:0.5rem;flex-wrap:wrap;">
       <span style="font-size:0.78rem;color:var(--text-secondary);">
         ${showHiddenSellerOrders
-          ? `<strong>Hidden Orders (${hiddenCount}):</strong> Ito ang mga itinago mong Delivered/Cancelled orders. Pindutin ang <strong>👁️ Unhide</strong> para ibalik sa active list.`
-          : `<strong>Order List:</strong> Itago ang tapos nang <strong>Delivered</strong> o <strong>Cancelled</strong> orders para ongoing lang ang nakikita (buo pa rin sa Income &amp; Profit).`}
+          ? `<strong>Hidden Orders (${hiddenCount}):</strong> These are your hidden Delivered/Cancelled orders. Click <strong>👁️ Unhide</strong> to restore them to your active list.`
+          : `<strong>Order List:</strong> Hide completed <strong>Delivered</strong> or <strong>Cancelled</strong> orders to keep only ongoing orders visible (still counted in Income &amp; Profit).`}
       </span>
       <div style="display:flex;gap:0.4rem;flex-wrap:wrap;align-items:center;">
         ${!showHiddenSellerOrders ? `
