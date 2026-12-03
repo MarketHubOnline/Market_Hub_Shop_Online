@@ -1,8 +1,9 @@
 // =========================================================
-// NOTIFICATIONS, LIVE BUYER-SELLER CHAT & APP BOOTSTRAP
+// NOTIFICATIONS, LIVE CHAT (BUYER-SELLER & SELLER-ADMIN),
+// IMAGE ATTACHMENTS, PER-USER DELETE HISTORY & APP BOOTSTRAP
 // =========================================================
 import { supabaseClient, state } from './config.js';
-import { escapeHtml, showToast } from './utils.js';
+import { escapeHtml, uploadCompressedImageToBucket, showToast } from './utils.js';
 import { openAuthModal, loadUserSession } from './auth.js';
 import { initPwaHandlers } from './navigation.js';
 import { initCategoriesUI } from './marketplace.js';
@@ -13,6 +14,31 @@ import './orders.js';
 import './seller.js';
 import './admin.js';
 
+let pendingChatImageFile = null;
+let pendingChatPreviewUrl = '';
+let chatPollTimer = null;
+
+function normalizeChannel(ch) {
+  return ch === 'seller_admin' ? 'seller_admin' : 'buyer_seller';
+}
+
+function isMessageHiddenForMe(m) {
+  if (!state.currentUser || !m) return true;
+  if (m.sender_id === state.currentUser.id && m.hidden_for_sender === true) return true;
+  if (m.receiver_id === state.currentUser.id && m.hidden_for_receiver === true) return true;
+  return false;
+}
+
+function getVisibleMessages(channel = null) {
+  const list = (state.chatMessages || []).filter(m => !isMessageHiddenForMe(m));
+  if (!channel) return list;
+  const target = normalizeChannel(channel);
+  return list.filter(m => normalizeChannel(m.chat_channel) === target);
+}
+
+// =========================================================
+// NOTIFICATIONS
+// =========================================================
 export async function createNotification(userId, title, message) {
   if (!supabaseClient || !userId) return;
   await supabaseClient.from('notifications').insert({
@@ -38,10 +64,14 @@ export async function loadNotifications() {
 export function renderNotifications() {
   const unread = state.notifications.filter(n => !n.is_read).length;
   const badge = document.getElementById('notif-badge');
-  badge.textContent = unread;
-  badge.classList.toggle('hidden', unread === 0);
+  if (badge) {
+    badge.textContent = unread;
+    badge.classList.toggle('hidden', unread === 0);
+  }
 
   const list = document.getElementById('notif-list');
+  if (!list) return;
+
   if (!state.notifications.length) {
     list.innerHTML = `<div style="padding:1rem;text-align:center;color:var(--muted);font-size:0.82rem;">No notifications yet.</div>`;
     return;
@@ -60,7 +90,7 @@ export function renderNotifications() {
 
 export function toggleNotifDropdown(e) {
   e.stopPropagation();
-  document.getElementById('notif-dropdown').classList.toggle('hidden');
+  document.getElementById('notif-dropdown')?.classList.toggle('hidden');
 }
 
 export async function markNotificationRead(id) {
@@ -96,25 +126,88 @@ export async function clearAllNotifications() {
   showToast('Notification history cleared!');
 }
 
+// =========================================================
+// LIVE CHAT BADGES, CHANNEL TABS & POLLING
+// =========================================================
 export function updateChatBadge() {
+  const visible = getVisibleMessages();
+  const unreadBuyerSeller = state.currentUser
+    ? visible.filter(m => m.receiver_id === state.currentUser.id && m.is_read === false && normalizeChannel(m.chat_channel) === 'buyer_seller').length
+    : 0;
+  const unreadSellerAdmin = state.currentUser
+    ? visible.filter(m => m.receiver_id === state.currentUser.id && m.is_read === false && normalizeChannel(m.chat_channel) === 'seller_admin').length
+    : 0;
+  const totalUnread = unreadBuyerSeller + unreadSellerAdmin;
+
   const badge = document.getElementById('header-chat-badge');
-  if (!badge) return;
-  if (!state.currentUser) {
-    badge.textContent = '0';
-    badge.classList.add('hidden');
-    return;
+  if (badge) {
+    badge.textContent = totalUnread;
+    badge.classList.toggle('hidden', totalUnread === 0);
   }
-  const unreadCount = (state.chatMessages || []).filter(
-    m => m.receiver_id === state.currentUser.id && m.is_read === false
-  ).length;
-  badge.textContent = unreadCount;
-  badge.classList.toggle('hidden', unreadCount === 0);
+
+  const bsBadge = document.getElementById('chat-tab-badge-buyer-seller');
+  if (bsBadge) {
+    bsBadge.textContent = unreadBuyerSeller;
+    bsBadge.classList.toggle('hidden', unreadBuyerSeller === 0);
+  }
+
+  const saBadge = document.getElementById('chat-tab-badge-seller-admin');
+  if (saBadge) {
+    saBadge.textContent = unreadSellerAdmin;
+    saBadge.classList.toggle('hidden', unreadSellerAdmin === 0);
+  }
 }
 
-async function markThreadMessagesRead(partnerId) {
+function updateChatChannelTabsUI() {
+  const ch = normalizeChannel(state.activeChatChannel);
+  document.getElementById('chat-tab-buyer-seller')?.classList.toggle('active', ch === 'buyer_seller');
+  document.getElementById('chat-tab-seller-admin')?.classList.toggle('active', ch === 'seller_admin');
+
+  const role = String(state.currentProfile?.role || 'buyer').toLowerCase();
+  const isAdmin = role === 'admin' || (state.currentUser?.email || '').toLowerCase() === 'giboaniel@gmail.com';
+  const isSeller = state.currentSellerRecord?.status === 'approved' || role === 'seller';
+  const hasAdminMsgs = getVisibleMessages('seller_admin').length > 0;
+
+  const adminTabBtn = document.getElementById('chat-tab-seller-admin');
+  if (adminTabBtn) {
+    adminTabBtn.classList.toggle('hidden', !(isAdmin || isSeller || hasAdminMsgs || ch === 'seller_admin'));
+  }
+
+  const subEl = document.getElementById('chat-modal-sub');
+  if (subEl) {
+    subEl.textContent = ch === 'seller_admin'
+      ? 'Seller ↔ Admin Support Channel'
+      : 'Buyer ↔ Seller Store Chat';
+  }
+}
+
+function startChatPolling() {
+  stopChatPolling();
+  chatPollTimer = setInterval(() => {
+    const modal = document.getElementById('chat-modal');
+    if (modal && !modal.classList.contains('hidden') && state.currentUser) {
+      loadChatMessages();
+    }
+  }, 5000);
+}
+
+function stopChatPolling() {
+  if (chatPollTimer) {
+    clearInterval(chatPollTimer);
+    chatPollTimer = null;
+  }
+}
+
+async function markThreadMessagesRead(partnerId, channel = state.activeChatChannel) {
   if (!supabaseClient || !state.currentUser || !partnerId) return;
+  const targetChannel = normalizeChannel(channel);
   const hasUnread = (state.chatMessages || []).some(
-    m => m.sender_id === partnerId && m.receiver_id === state.currentUser.id && m.is_read === false
+    m =>
+      !isMessageHiddenForMe(m) &&
+      m.sender_id === partnerId &&
+      m.receiver_id === state.currentUser.id &&
+      m.is_read === false &&
+      normalizeChannel(m.chat_channel) === targetChannel
   );
   if (!hasUnread) return;
 
@@ -123,10 +216,13 @@ async function markThreadMessagesRead(partnerId) {
     .update({ is_read: true })
     .eq('sender_id', partnerId)
     .eq('receiver_id', state.currentUser.id)
+    .eq('chat_channel', targetChannel)
     .eq('is_read', false);
 
   state.chatMessages = (state.chatMessages || []).map(m =>
-    (m.sender_id === partnerId && m.receiver_id === state.currentUser.id)
+    (m.sender_id === partnerId &&
+      m.receiver_id === state.currentUser.id &&
+      normalizeChannel(m.chat_channel) === targetChannel)
       ? { ...m, is_read: true }
       : m
   );
@@ -135,123 +231,455 @@ async function markThreadMessagesRead(partnerId) {
 
 export async function loadChatMessages() {
   if (!supabaseClient || !state.currentUser) return;
-  const { data } = await supabaseClient
+  const { data, error } = await supabaseClient
     .from('messages')
     .select('*')
     .or(`sender_id.eq.${state.currentUser.id},receiver_id.eq.${state.currentUser.id}`)
     .order('created_at', { ascending: true });
+
+  if (error) {
+    console.error('loadChatMessages error:', error);
+    return;
+  }
+
   state.chatMessages = data || [];
   updateChatBadge();
+  updateChatChannelTabsUI();
   renderChatThreads();
+
   if (state.activeChatPartnerId) {
-    await markThreadMessagesRead(state.activeChatPartnerId);
+    await markThreadMessagesRead(state.activeChatPartnerId, state.activeChatChannel);
     renderActiveChatFeed();
   }
 }
 
-export function openChatHub() {
+// =========================================================
+// OPEN / SWITCH / CLOSE CHAT
+// =========================================================
+export async function openChatHub(channel = null) {
   if (!state.currentUser) return openAuthModal('signin');
-  loadChatMessages();
-  document.getElementById('chat-modal').classList.remove('hidden');
+  if (channel) {
+    state.activeChatChannel = normalizeChannel(channel);
+  } else if (!state.activeChatChannel) {
+    state.activeChatChannel = 'buyer_seller';
+  }
+
+  document.getElementById('chat-modal')?.classList.remove('hidden');
+  updateChatChannelTabsUI();
+  await loadChatMessages();
+
+  // Auto-select first thread in current channel if none is selected
+  if (!state.activeChatPartnerId) {
+    const channelMsgs = getVisibleMessages(state.activeChatChannel);
+    if (channelMsgs.length) {
+      const latest = channelMsgs[channelMsgs.length - 1];
+      const otherId = latest.sender_id === state.currentUser.id ? latest.receiver_id : latest.sender_id;
+      const otherName = latest.sender_id === state.currentUser.id
+        ? (latest.receiver_name || 'User')
+        : (latest.sender_name || 'User');
+      await selectChatThread(otherId, otherName);
+    } else {
+      renderActiveChatFeed();
+    }
+  }
+
+  startChatPolling();
 }
 
-export function openDirectChat(partnerId, partnerName, productContext = '') {
+export async function openDirectChat(partnerId, partnerName, productContext = '', channel = 'buyer_seller') {
   if (!state.currentUser) return openAuthModal('signin');
-  if (partnerId === state.currentUser.id) return showToast('You cannot chat with yourself.', 'warning');
-  state.activeChatPartnerId = partnerId;
-  document.getElementById('chat-modal-title').textContent = `💬 Chat with ${partnerName}`;
-  if (productContext) {
-    document.getElementById('chat-message-input').value = `Hi! Is "${productContext}" still available?`;
+  if (!partnerId) {
+    return showToast('Cannot start chat: recipient account ID is missing.', 'warning');
   }
-  loadChatMessages();
-  document.getElementById('chat-modal').classList.remove('hidden');
+  if (partnerId === state.currentUser.id) {
+    return showToast('You cannot chat with yourself.', 'warning');
+  }
+
+  state.activeChatChannel = normalizeChannel(channel);
+  state.activeChatPartnerId = partnerId;
+  state.activeChatPartnerName = partnerName || 'User';
+
+  const titleEl = document.getElementById('chat-modal-title');
+  if (titleEl) {
+    titleEl.textContent = state.activeChatChannel === 'seller_admin'
+      ? `🛡️ Admin Support: ${state.activeChatPartnerName}`
+      : `💬 Chat with ${state.activeChatPartnerName}`;
+  }
+
+  const inputEl = document.getElementById('chat-message-input');
+  if (inputEl && productContext) {
+    inputEl.value = `Hi! Is "${productContext}" still available?`;
+  }
+
+  document.getElementById('chat-modal')?.classList.remove('hidden');
+  updateChatChannelTabsUI();
+  await loadChatMessages();
+  renderChatThreads();
+  renderActiveChatFeed();
+  startChatPolling();
+}
+
+export async function openSellerToAdminChat() {
+  if (!state.currentUser) return openAuthModal('signin');
+  if (!supabaseClient) return showToast('Supabase is not configured.', 'error');
+
+  let { data: adminProf, error } = await supabaseClient
+    .from('profiles')
+    .select('id, full_name, username, email')
+    .eq('role', 'admin')
+    .neq('id', state.currentUser.id)
+    .limit(1)
+    .maybeSingle();
+
+  if (!adminProf && !error) {
+    const fallback = await supabaseClient
+      .from('profiles')
+      .select('id, full_name, username, email')
+      .eq('email', 'giboaniel@gmail.com')
+      .maybeSingle();
+    adminProf = fallback.data;
+  }
+
+  if (!adminProf?.id) {
+    return showToast('No Admin account found yet. Ask the admin to sign in once.', 'warning');
+  }
+
+  if (adminProf.id === state.currentUser.id) {
+    return openChatHub('seller_admin');
+  }
+
+  const adminName = adminProf.full_name || adminProf.username || 'MarketHub Admin';
+  await openDirectChat(adminProf.id, adminName, '', 'seller_admin');
+}
+
+export async function switchChatChannel(channel) {
+  state.activeChatChannel = normalizeChannel(channel);
+  state.activeChatPartnerId = null;
+  state.activeChatPartnerName = '';
+  clearChatAttachment();
+  updateChatChannelTabsUI();
+
+  const channelMsgs = getVisibleMessages(state.activeChatChannel);
+  if (channelMsgs.length) {
+    const latest = channelMsgs[channelMsgs.length - 1];
+    const otherId = latest.sender_id === state.currentUser.id ? latest.receiver_id : latest.sender_id;
+    const otherName = latest.sender_id === state.currentUser.id
+      ? (latest.receiver_name || 'User')
+      : (latest.sender_name || 'User');
+    await selectChatThread(otherId, otherName);
+  } else {
+    const titleEl = document.getElementById('chat-modal-title');
+    if (titleEl) {
+      titleEl.textContent = state.activeChatChannel === 'seller_admin'
+        ? '🛡️ Seller ↔ Admin Support'
+        : '💬 MarketHub Messages';
+    }
+    renderChatThreads();
+    renderActiveChatFeed();
+  }
 }
 
 export function closeChatModal() {
-  document.getElementById('chat-modal').classList.add('hidden');
+  stopChatPolling();
+  document.getElementById('chat-modal')?.classList.add('hidden');
 }
 
+// =========================================================
+// RENDER THREADS & MESSAGE FEED
+// =========================================================
 export function renderChatThreads() {
   const col = document.getElementById('chat-threads-list');
+  if (!col || !state.currentUser) return;
+
+  const ch = normalizeChannel(state.activeChatChannel);
+  const channelMsgs = getVisibleMessages(ch);
   const partners = new Map();
 
-  state.chatMessages.forEach(m => {
+  channelMsgs.forEach(m => {
     const otherId = m.sender_id === state.currentUser.id ? m.receiver_id : m.sender_id;
-    const otherName = m.sender_id === state.currentUser.id ? (m.receiver_name || 'User') : (m.sender_name || 'User');
-    partners.set(otherId, { id: otherId, name: otherName, lastMsg: m.content });
+    const rawName = m.sender_id === state.currentUser.id ? m.receiver_name : m.sender_name;
+    const shopMatch = ch === 'buyer_seller' ? state.allSellers.find(s => s.user_id === otherId) : null;
+    const fallbackName = ch === 'seller_admin' ? 'Admin / Seller' : (shopMatch?.shop_name || 'Member');
+    const existing = partners.get(otherId);
+    const resolvedName = (rawName && rawName !== 'Member') ? rawName : (existing?.name || fallbackName);
+
+    const previewText = m.content
+      ? m.content
+      : (m.attachment_url ? '📷 Sent an image / receipt' : '');
+
+    const prevUnread = existing?.unread || 0;
+    const addUnread = (m.receiver_id === state.currentUser.id && m.is_read === false) ? 1 : 0;
+
+    partners.set(otherId, {
+      id: otherId,
+      name: resolvedName,
+      lastMsg: previewText,
+      unread: prevUnread + addUnread
+    });
   });
 
   if (state.activeChatPartnerId && !partners.has(state.activeChatPartnerId)) {
-    const shop = state.allSellers.find(s => s.user_id === state.activeChatPartnerId);
-    partners.set(state.activeChatPartnerId, { id: state.activeChatPartnerId, name: shop?.shop_name || 'Seller', lastMsg: 'Start a conversation' });
+    const shop = ch === 'buyer_seller' ? state.allSellers.find(s => s.user_id === state.activeChatPartnerId) : null;
+    partners.set(state.activeChatPartnerId, {
+      id: state.activeChatPartnerId,
+      name: state.activeChatPartnerName || shop?.shop_name || (ch === 'seller_admin' ? 'MarketHub Admin' : 'Member'),
+      lastMsg: 'Start a conversation',
+      unread: 0
+    });
   }
 
   if (!partners.size) {
-    col.innerHTML = `<div style="padding:0.9rem;font-size:0.78rem;color:var(--muted);">No conversations yet. Click "Chat Seller" on any product!</div>`;
+    col.innerHTML = ch === 'seller_admin'
+      ? `<div style="padding:0.9rem;font-size:0.78rem;color:var(--muted);">No Seller ↔ Admin messages yet.</div>`
+      : `<div style="padding:0.9rem;font-size:0.78rem;color:var(--muted);">No Buyer ↔ Seller conversations yet.</div>`;
     return;
   }
 
   col.innerHTML = Array.from(partners.values()).map(p => `
-    <div class="chat-thread-item ${state.activeChatPartnerId === p.id ? 'active' : ''}" onclick="selectChatThread('${escapeHtml(p.id)}', '${escapeHtml(p.name)}')">
-      <strong style="font-size:0.83rem;display:block;">${escapeHtml(p.name)}</strong>
-      <span style="font-size:0.73rem;color:var(--muted);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(p.lastMsg)}</span>
+    <div
+      class="chat-thread-item ${state.activeChatPartnerId === p.id ? 'active' : ''}"
+      data-partner-id="${escapeHtml(p.id)}"
+      data-partner-name="${escapeHtml(p.name)}"
+      onclick="selectChatThread(this.dataset.partnerId, this.dataset.partnerName)"
+    >
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:0.35rem;">
+        <strong style="font-size:0.83rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(p.name)}</strong>
+        ${p.unread > 0 ? `<span class="notif-badge" style="flex-shrink:0;">${p.unread}</span>` : ''}
+      </div>
+      <span style="font-size:0.73rem;color:var(--muted);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:0.12rem;">${escapeHtml(p.lastMsg)}</span>
     </div>
   `).join('');
 }
 
 export async function selectChatThread(partnerId, partnerName) {
+  if (!partnerId) return;
   state.activeChatPartnerId = partnerId;
-  document.getElementById('chat-modal-title').textContent = `💬 Chat with ${partnerName}`;
-  await markThreadMessagesRead(partnerId);
+  state.activeChatPartnerName = partnerName || 'User';
+
+  const titleEl = document.getElementById('chat-modal-title');
+  if (titleEl) {
+    titleEl.textContent = normalizeChannel(state.activeChatChannel) === 'seller_admin'
+      ? `🛡️ Admin Support: ${state.activeChatPartnerName}`
+      : `💬 Chat with ${state.activeChatPartnerName}`;
+  }
+
+  await markThreadMessagesRead(partnerId, state.activeChatChannel);
   renderChatThreads();
   renderActiveChatFeed();
 }
 
 export function renderActiveChatFeed() {
   const feed = document.getElementById('chat-messages-feed');
-  const threadMsgs = state.chatMessages.filter(m =>
+  const toolbar = document.getElementById('chat-thread-toolbar');
+  const activeNameEl = document.getElementById('chat-active-partner-label');
+  if (!feed || !state.currentUser) return;
+
+  const ch = normalizeChannel(state.activeChatChannel);
+
+  if (!state.activeChatPartnerId) {
+    if (toolbar) toolbar.classList.add('hidden');
+    feed.innerHTML = `<div style="text-align:center;color:var(--muted);font-size:0.82rem;margin-top:2rem;">Select a conversation on the left to start messaging.</div>`;
+    return;
+  }
+
+  if (toolbar) toolbar.classList.remove('hidden');
+  if (activeNameEl) {
+    const channelLabel = ch === 'seller_admin' ? 'Seller ↔ Admin' : 'Buyer ↔ Seller';
+    activeNameEl.textContent = `${state.activeChatPartnerName || 'Conversation'} (${channelLabel})`;
+  }
+
+  const threadMsgs = getVisibleMessages(ch).filter(m =>
     (m.sender_id === state.currentUser.id && m.receiver_id === state.activeChatPartnerId) ||
     (m.sender_id === state.activeChatPartnerId && m.receiver_id === state.currentUser.id)
   );
 
   if (!threadMsgs.length) {
-    feed.innerHTML = `<div style="text-align:center;color:var(--muted);font-size:0.82rem;margin-top:2rem;">Send your first message below!</div>`;
+    feed.innerHTML = `<div style="text-align:center;color:var(--muted);font-size:0.82rem;margin-top:2rem;">No messages yet. Send a message or attach a receipt photo below!</div>`;
     return;
   }
 
   feed.innerHTML = threadMsgs.map(m => {
     const isMine = m.sender_id === state.currentUser.id;
+    const imgHtml = m.attachment_url
+      ? `<img src="${escapeHtml(m.attachment_url)}" alt="Attachment" class="chat-attachment-img" data-img-src="${escapeHtml(m.attachment_url)}" onclick="openQrZoom('Chat Image / Receipt', this.dataset.imgSrc)" />`
+      : '';
+    const textHtml = m.content
+      ? `<div style="white-space:pre-wrap;">${escapeHtml(m.content)}</div>`
+      : '';
+
     return `
       <div class="chat-bubble ${isMine ? 'mine' : 'theirs'}">
-        <div>${escapeHtml(m.content)}</div>
+        ${imgHtml}
+        ${textHtml}
         <span class="chat-bubble-meta">${new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
       </div>
     `;
   }).join('');
+
   feed.scrollTop = feed.scrollHeight;
 }
 
+// =========================================================
+// IMAGE ATTACHMENT IN LIVE CHAT (RECEIPTS / PHOTOS)
+// =========================================================
+export function triggerChatImagePicker() {
+  document.getElementById('chat-image-input')?.click();
+}
+
+export function handleChatImageSelect(event) {
+  const file = event.target.files?.[0];
+  if (!file) return;
+
+  if (pendingChatPreviewUrl) {
+    URL.revokeObjectURL(pendingChatPreviewUrl);
+  }
+  pendingChatImageFile = file;
+  pendingChatPreviewUrl = URL.createObjectURL(file);
+
+  const previewWrap = document.getElementById('chat-attachment-preview');
+  const previewImg = document.getElementById('chat-attachment-thumb');
+  const previewName = document.getElementById('chat-attachment-name');
+
+  if (previewImg) previewImg.src = pendingChatPreviewUrl;
+  if (previewName) previewName.textContent = file.name || 'Receipt image ready';
+  previewWrap?.classList.remove('hidden');
+}
+
+export function clearChatAttachment() {
+  if (pendingChatPreviewUrl) {
+    URL.revokeObjectURL(pendingChatPreviewUrl);
+  }
+  pendingChatImageFile = null;
+  pendingChatPreviewUrl = '';
+  const input = document.getElementById('chat-image-input');
+  if (input) input.value = '';
+  document.getElementById('chat-attachment-preview')?.classList.add('hidden');
+}
+
+// =========================================================
+// SEND MESSAGE (WITH OPTIONAL IMAGE ATTACHMENT)
+// =========================================================
 export async function sendChatMessage(e) {
   e.preventDefault();
-  if (!supabaseClient || !state.currentUser || !state.activeChatPartnerId) return;
+  if (!supabaseClient || !state.currentUser) return openAuthModal('signin');
+  if (!state.activeChatPartnerId) {
+    return showToast('Please select a conversation first.', 'warning');
+  }
+
   const input = document.getElementById('chat-message-input');
-  const content = input.value.trim();
-  if (!content) return;
+  const sendBtn = document.getElementById('chat-send-btn');
+  const content = (input?.value || '').trim();
 
-  const shop = state.allSellers.find(s => s.user_id === state.activeChatPartnerId);
-  const myName = state.currentSellerRecord?.shop_name || state.currentProfile?.full_name || state.currentUser.email.split('@')[0];
+  if (!content && !pendingChatImageFile) return;
 
-  input.value = '';
-  const { error } = await supabaseClient.from('messages').insert({
-    sender_id: state.currentUser.id,
-    sender_name: myName,
-    receiver_id: state.activeChatPartnerId,
-    receiver_name: shop?.shop_name || 'Member',
-    content
-  });
+  if (sendBtn) sendBtn.disabled = true;
 
-  if (error) return showToast(error.message, 'error');
-  await loadChatMessages();
+  try {
+    let attachmentUrl = null;
+    if (pendingChatImageFile) {
+      showToast('Uploading image attachment...', 'success');
+      attachmentUrl = await uploadCompressedImageToBucket(
+        pendingChatImageFile,
+        `chat/${state.currentUser.id}`,
+        1100,
+        0.82
+      );
+    }
+
+    const ch = normalizeChannel(state.activeChatChannel);
+    const role = String(state.currentProfile?.role || 'buyer').toLowerCase();
+    const isAdmin = role === 'admin' || (state.currentUser.email || '').toLowerCase() === 'giboaniel@gmail.com';
+
+    let myName = state.currentProfile?.full_name || state.currentProfile?.username || state.currentUser.email.split('@')[0];
+    if (ch === 'buyer_seller' && state.currentSellerRecord?.status === 'approved') {
+      // Only show shop name if I am the seller of the conversation or approved seller
+      const partnerIsSeller = state.allSellers.some(s => s.user_id === state.activeChatPartnerId);
+      if (!partnerIsSeller || state.currentSellerRecord?.shop_name) {
+        myName = state.currentSellerRecord?.shop_name || myName;
+      }
+    } else if (ch === 'seller_admin') {
+      myName = isAdmin
+        ? 'MarketHub Admin'
+        : (state.currentSellerRecord?.shop_name || myName);
+    }
+
+    const shop = state.allSellers.find(s => s.user_id === state.activeChatPartnerId);
+    const receiverName = state.activeChatPartnerName || shop?.shop_name || (ch === 'seller_admin' ? 'MarketHub Admin' : 'Buyer');
+
+    const payload = {
+      sender_id: state.currentUser.id,
+      sender_name: myName,
+      receiver_id: state.activeChatPartnerId,
+      receiver_name: receiverName,
+      content: content || '',
+      attachment_url: attachmentUrl,
+      chat_channel: ch
+    };
+
+    const { error } = await supabaseClient.from('messages').insert(payload);
+    if (error) throw error;
+
+    if (input) input.value = '';
+    clearChatAttachment();
+    await loadChatMessages();
+  } catch (err) {
+    showToast(err.message || 'Failed to send message.', 'error');
+  } finally {
+    if (sendBtn) sendBtn.disabled = false;
+  }
+}
+
+// =========================================================
+// PER-USER DELETE CHAT HISTORY (KANYA-KANYA)
+// =========================================================
+export async function deleteActiveChatHistory() {
+  if (!supabaseClient || !state.currentUser || !state.activeChatPartnerId) return;
+
+  const ch = normalizeChannel(state.activeChatChannel);
+  const partnerName = state.activeChatPartnerName || 'this user';
+
+  if (!confirm(`Delete your chat history with "${partnerName}"?\n\nNote: This only deletes the conversation from YOUR view—the other person keeps their own copy.`)) {
+    return;
+  }
+
+  try {
+    const me = state.currentUser.id;
+    const them = state.activeChatPartnerId;
+
+    // 1. Hide messages I sent to this partner in this channel
+    const { error: err1 } = await supabaseClient
+      .from('messages')
+      .update({ hidden_for_sender: true })
+      .eq('sender_id', me)
+      .eq('receiver_id', them)
+      .eq('chat_channel', ch);
+
+    if (err1) throw err1;
+
+    // 2. Hide messages I received from this partner in this channel
+    const { error: err2 } = await supabaseClient
+      .from('messages')
+      .update({ hidden_for_receiver: true })
+      .eq('sender_id', them)
+      .eq('receiver_id', me)
+      .eq('chat_channel', ch);
+
+    if (err2) throw err2;
+
+    state.chatMessages = (state.chatMessages || []).map(m => {
+      if (normalizeChannel(m.chat_channel) !== ch) return m;
+      if (m.sender_id === me && m.receiver_id === them) return { ...m, hidden_for_sender: true };
+      if (m.sender_id === them && m.receiver_id === me) return { ...m, hidden_for_receiver: true };
+      return m;
+    });
+
+    updateChatBadge();
+    renderChatThreads();
+    renderActiveChatFeed();
+    showToast('Chat history deleted from your view!');
+  } catch (err) {
+    showToast(err.message || 'Failed to delete chat history.', 'error');
+  }
 }
 
 Object.assign(window, {
@@ -261,9 +689,15 @@ Object.assign(window, {
   clearAllNotifications,
   openChatHub,
   openDirectChat,
+  openSellerToAdminChat,
+  switchChatChannel,
   closeChatModal,
   selectChatThread,
-  sendChatMessage
+  triggerChatImagePicker,
+  handleChatImageSelect,
+  clearChatAttachment,
+  sendChatMessage,
+  deleteActiveChatHistory
 });
 
 // =========================================================
