@@ -323,13 +323,13 @@
 
 /* Live Chat Modal */
 .chat-modal-box {
-  max-width: 720px;
+  max-width: 760px;
   padding: 0;
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  height: 82vh;
-  max-height: 620px;
+  height: 85vh;
+  max-height: 660px;
 }
 
 .chat-header-bar {
@@ -340,6 +340,33 @@
   justify-content: space-between;
   align-items: center;
   gap: 0.6rem;
+}
+
+.chat-channel-tabs {
+  display: flex;
+  gap: 0.45rem;
+  padding: 0.5rem 0.85rem;
+  background: #f0fdf4;
+  border-bottom: 1px solid var(--border);
+}
+
+.chat-channel-tab {
+  background: #ffffff;
+  color: var(--text-secondary);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.4rem 0.75rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.chat-channel-tab.active {
+  background: var(--primary);
+  color: #ffffff;
+  border-color: var(--primary);
 }
 
 .chat-body-split {
@@ -366,6 +393,16 @@
 
 .chat-messages-col { display: flex; flex-direction: column; min-height: 0; background: #ffffff; }
 
+.chat-thread-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.48rem 0.85rem;
+  background: #f8fbf9;
+  border-bottom: 1px solid var(--border);
+}
+
 .chat-messages-feed {
   flex: 1;
   overflow-y: auto;
@@ -389,12 +426,50 @@
 .chat-bubble.theirs { align-self: flex-start; background: #ffffff; color: var(--text); border: 1px solid var(--border); border-bottom-left-radius: 3px; }
 .chat-bubble-meta { font-size: 0.67rem; opacity: 0.78; margin-top: 0.25rem; display: block; }
 
+.chat-attachment-img {
+  display: block;
+  max-width: 220px;
+  max-height: 240px;
+  width: 100%;
+  object-fit: cover;
+  border-radius: 8px;
+  margin-bottom: 0.35rem;
+  cursor: zoom-in;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  background: #ffffff;
+}
+
+.chat-attachment-preview {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.45rem 0.85rem;
+  background: #f0fdf4;
+  border-top: 1px solid #bbf7d0;
+}
+
+.chat-attachment-preview img {
+  width: 42px;
+  height: 42px;
+  object-fit: cover;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
 .chat-input-bar {
   display: flex;
   gap: 0.5rem;
   padding: 0.7rem 0.85rem;
   border-top: 1px solid var(--border);
   background: #ffffff;
+  align-items: center;
+}
+
+.chat-attach-btn {
+  padding: 0.52rem 0.75rem;
+  font-size: 1rem;
+  flex-shrink: 0;
 }
 
 @media (max-width: 960px) {
