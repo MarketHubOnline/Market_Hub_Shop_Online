@@ -397,6 +397,7 @@ button.sm { padding: 0.36rem 0.68rem; font-size: 0.78rem; }
 .badge.status-received { background: #e0e7ff; color: #3730a3; }
 .badge.status-confirmed { background: #dbeafe; color: #1d4ed8; }
 .badge.status-shipped { background: #f3e8ff; color: #7e22ce; }
+.badge.status-out_for_delivery { background: #ffedd5; color: #c2410c; border: 1px solid #fdba74; }
 .badge.status-delivered, .badge.status-approved { background: #dcfce7; color: #15803d; }
 .badge.status-cancelled, .badge.status-rejected, .badge.status-suspended { background: #fee2e2; color: #b91c1c; }
 
