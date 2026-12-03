@@ -229,15 +229,29 @@ export function updateAuthUI() {
   document.getElementById('mnav-admin')?.classList.toggle('hidden', !(loggedIn && isAdmin));
 
   const applyBtn = document.getElementById('nav-apply-seller-btn');
-  if (applyBtn && loggedIn && !isApprovedSeller && !isAdmin) {
-    if (sellerStatus === 'rejected') {
-      applyBtn.innerHTML = '⚠️ Start Selling <span style="background:#ef4444;color:#fff;padding:1px 5px;border-radius:4px;font-size:0.65rem;margin-left:3px;">Rejected</span>';
-    } else if (sellerStatus === 'suspended') {
-      applyBtn.innerHTML = '⏸ Shop Suspended';
-    } else if (sellerStatus === 'pending') {
-      applyBtn.innerHTML = '⏳ Application Pending';
-    } else {
-      applyBtn.textContent = 'Start Selling';
+  const mobileApplyBtn = document.getElementById('mobile-nav-apply-seller-btn');
+  if (loggedIn && !isApprovedSeller && !isAdmin) {
+    if (applyBtn) {
+      if (sellerStatus === 'rejected') {
+        applyBtn.innerHTML = '⚠️ Start Selling <span style="background:#ef4444;color:#fff;padding:1px 5px;border-radius:4px;font-size:0.65rem;margin-left:3px;">Rejected</span>';
+      } else if (sellerStatus === 'suspended') {
+        applyBtn.innerHTML = '⏸ Shop Suspended';
+      } else if (sellerStatus === 'pending') {
+        applyBtn.innerHTML = '⏳ Application Pending';
+      } else {
+        applyBtn.textContent = 'Start Selling';
+      }
+    }
+    if (mobileApplyBtn) {
+      if (sellerStatus === 'rejected') {
+        mobileApplyBtn.innerHTML = '<span>⚠️</span><span>Rejected</span>';
+      } else if (sellerStatus === 'suspended') {
+        mobileApplyBtn.innerHTML = '<span>⏸</span><span>Suspended</span>';
+      } else if (sellerStatus === 'pending') {
+        mobileApplyBtn.innerHTML = '<span>⏳</span><span>Pending</span>';
+      } else {
+        mobileApplyBtn.innerHTML = '<span>🏪</span><span>Sell</span>';
+      }
     }
   }
 
