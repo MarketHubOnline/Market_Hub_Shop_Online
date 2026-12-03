@@ -6,7 +6,7 @@ import { supabaseClient, state } from './config.js';
 import { escapeHtml, uploadCompressedImageToBucket, showToast } from './utils.js';
 import { openAuthModal, loadUserSession } from './auth.js';
 import { initPwaHandlers } from './navigation.js';
-import { initCategoriesUI } from './marketplace.js';
+import { initCategoriesUI, loadMarketplaceData } from './marketplace.js';
 import './productDetail.js';
 import './cart.js';
 import './checkout.js';
@@ -705,4 +705,5 @@ Object.assign(window, {
 // =========================================================
 initPwaHandlers();
 initCategoriesUI();
+loadMarketplaceData();
 loadUserSession();
