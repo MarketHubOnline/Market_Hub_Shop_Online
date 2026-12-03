@@ -248,10 +248,11 @@
    ========================================================= */
 .marketplace-layout {
   display: grid;
-  grid-template-columns: 230px 1fr;
+  grid-template-columns: 230px minmax(0, 1fr);
   gap: 1.15rem;
   align-items: start;
 }
+.marketplace-layout > div { min-width: 0; }
 
 .category-sidebar {
   background: var(--card);
@@ -439,6 +440,7 @@
 }
 
 .card {
+  min-width: 0;
   background: var(--card);
   border-radius: 10px;
   overflow: hidden;
@@ -527,6 +529,7 @@
 }
 
 .card-pure-body {
+  min-width: 0;
   padding: 0.72rem 0.78rem 0.82rem;
   display: flex;
   flex-direction: column;
@@ -1141,8 +1144,8 @@
   }
 
   .grid {
-    grid-template-columns: repeat(2, 1fr);
-    gap: 0.58rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
   }
 
   .card {
@@ -1259,4 +1262,158 @@
   justify-content: space-between;
   align-items: center;
   gap: 0.65rem;
+}
+
+
+/* =========================================================
+   SHOPEE-STYLE "ME" ACCOUNT HUB & PURCHASE STATUS BADGES
+   ========================================================= */
+.me-header-banner {
+  background: linear-gradient(135deg, #0f4c29 0%, #16a34a 65%, #22c55e 100%);
+  color: #ffffff;
+  border-radius: 14px;
+  padding: 1.15rem 1.25rem;
+  margin-bottom: 0.85rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.85rem;
+  box-shadow: var(--shadow-sm);
+}
+.me-user-left {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  min-width: 0;
+}
+.me-avatar-circle {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: #ffffff;
+  color: var(--primary-deep);
+  font-weight: 800;
+  font-size: 1.35rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: 2.5px solid rgba(255, 255, 255, 0.85);
+  flex-shrink: 0;
+}
+.me-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-shrink: 0;
+}
+.me-icon-btn {
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 999px;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  font-size: 1.05rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+.me-icon-btn:hover { background: rgba(255, 255, 255, 0.3); }
+
+.me-notif-prompt {
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  border-radius: 10px;
+  padding: 0.72rem 0.95rem;
+  margin-bottom: 0.85rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.65rem;
+  font-size: 0.8rem;
+  color: #78350f;
+}
+
+.me-purchases-card, .me-shortcuts-card {
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 1rem 1.1rem;
+  margin-bottom: 0.85rem;
+  box-shadow: var(--shadow-xs);
+}
+
+.me-status-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.me-status-item {
+  background: #f8fbf9;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 0.75rem 0.35rem;
+  text-align: center;
+  cursor: pointer;
+  position: relative;
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3rem;
+  transition: all 0.15s ease;
+}
+.me-status-item:hover, .me-status-item.active {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+  color: var(--primary-deep);
+}
+.me-status-icon { font-size: 1.35rem; line-height: 1; }
+.me-status-label { font-size: 0.74rem; font-weight: 700; }
+
+.me-count-badge {
+  position: absolute;
+  top: 5px;
+  right: 14%;
+  background: #ef4444;
+  color: #ffffff;
+  font-size: 0.65rem;
+  font-weight: 800;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #ffffff;
+}
+
+.me-also-like-divider {
+  display: flex;
+  align-items: center;
+  text-align: center;
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+  font-weight: 800;
+  margin: 1.2rem 0 0.85rem;
+  letter-spacing: 0.02em;
+}
+.me-also-like-divider::before,
+.me-also-like-divider::after {
+  content: "";
+  flex: 1;
+  border-bottom: 1px solid var(--border);
+}
+.me-also-like-divider:not(:empty)::before { margin-right: 0.75rem; }
+.me-also-like-divider:not(:empty)::after { margin-left: 0.75rem; }
+
+@media (max-width: 640px) {
+  .me-status-label { font-size: 0.68rem; }
+  .me-count-badge { right: 8%; }
 }
