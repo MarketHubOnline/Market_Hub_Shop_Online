@@ -7,11 +7,22 @@ import { createNotification } from './chat.js';
 
 export async function loadAdminDashboard() {
   if (!supabaseClient) return;
-  const [{ data: sellers }, { data: orders }, { data: profiles }] = await Promise.all([
+  const [
+    { data: sellers, error: sellersErr },
+    { data: orders, error: ordersErr },
+    { data: profiles }
+  ] = await Promise.all([
     supabaseClient.from('sellers').select('*').order('created_at', { ascending: false }),
     supabaseClient.from('orders').select('*').order('created_at', { ascending: false }),
     supabaseClient.from('profiles').select('id')
   ]);
+
+  if (sellersErr) {
+    showToast(`Failed to load sellers: ${sellersErr.message}`, 'error');
+  }
+  if (ordersErr) {
+    showToast(`Failed to load orders: ${ordersErr.message}`, 'error');
+  }
 
   state.adminSellers = sellers || [];
   state.adminOrders = orders || [];
@@ -22,11 +33,15 @@ export async function loadAdminDashboard() {
 
   document.getElementById('admin-kpi-gmv').textContent = formatPeso(gmv);
   document.getElementById('admin-kpi-commission').textContent = formatPeso(comm);
-  document.getElementById('admin-kpi-pending-sellers').textContent = state.adminSellers.filter(s => s.status === 'pending').length;
+  document.getElementById('admin-kpi-pending-sellers').textContent = state.adminSellers.filter(
+    s => String(s.status || 'pending').toLowerCase() === 'pending'
+  ).length;
   document.getElementById('admin-kpi-users').textContent = (profiles || []).length;
 
   // Matic itago sa Admin list ang mga 'rejected' applications
-  const visibleSellers = state.adminSellers.filter(s => s.status !== 'rejected');
+  const visibleSellers = state.adminSellers.filter(
+    s => String(s.status || 'pending').toLowerCase() !== 'rejected'
+  );
 
   if (!visibleSellers.length) {
     document.getElementById('admin-sellers-tbody').innerHTML = `
@@ -34,9 +49,10 @@ export async function loadAdminDashboard() {
     `;
   } else {
     document.getElementById('admin-sellers-tbody').innerHTML = visibleSellers.map(s => {
-      const isPending = s.status === 'pending';
-      const isApproved = s.status === 'approved';
-      const isSuspended = s.status === 'suspended';
+      const st = String(s.status || 'pending').toLowerCase();
+      const isPending = st === 'pending';
+      const isApproved = st === 'approved';
+      const isSuspended = st === 'suspended';
 
       let badgeStyle = '';
       if (isSuspended) badgeStyle = 'background:#fef3c7;color:#b45309;border:1px solid #f59e0b;';
@@ -46,7 +62,7 @@ export async function loadAdminDashboard() {
           <td>${escapeHtml(s.user_id?.slice(0, 8))}</td>
           <td><strong>${escapeHtml(s.shop_name)}</strong></td>
           <td>${escapeHtml(s.phone || '')} • ${escapeHtml(s.location || '')}</td>
-          <td><span class="badge status-${escapeHtml(s.status)}" style="${badgeStyle}">${escapeHtml(s.status.toUpperCase())}</span></td>
+          <td><span class="badge status-${escapeHtml(st)}" style="${badgeStyle}">${escapeHtml(st.toUpperCase())}</span></td>
           <td>
             <div style="display:flex;gap:0.35rem;flex-wrap:wrap;">
               ${!isApproved
@@ -93,18 +109,37 @@ export async function updateSellerApproval(sellerRowId, userId, status) {
     if (!confirm('Reject this application? It will be removed from the pending list and notify the applicant.')) return;
   }
 
-  const { error } = await supabaseClient.from('sellers').update({ status }).eq('id', sellerRowId);
-  if (error) return showToast(error.message, 'error');
+  const { data: updatedSeller, error } = await supabaseClient
+    .from('sellers')
+    .update({ status })
+    .eq('id', sellerRowId)
+    .select();
 
-  if (status === 'approved') {
-    await supabaseClient.from('profiles').update({ role: 'seller' }).eq('id', userId);
-    await createNotification(userId, 'Seller Application Approved!', 'Your shop is now active. Open Seller Centre to manage your products.');
-  } else if (status === 'suspended') {
-    await supabaseClient.from('profiles').update({ role: 'buyer' }).eq('id', userId);
-    await createNotification(userId, 'Shop Account Suspended', 'Your shop has been temporarily suspended due to unpaid admission/fees. Your products are hidden from buyers until settled.');
-  } else if (status === 'rejected') {
-    await supabaseClient.from('profiles').update({ role: 'buyer' }).eq('id', userId);
-    await createNotification(userId, 'Seller Application Rejected', 'Your shop application was rejected by the admin. Check Apply Shop for details or submit a new application.');
+  if (error) return showToast(error.message, 'error');
+  if (!updatedSeller || updatedSeller.length === 0) {
+    return showToast('Blocked by database permissions (0 rows updated). Check Supabase RLS policy for Admin on "sellers".', 'error');
+  }
+
+  const nextRole = status === 'approved' ? 'seller' : 'buyer';
+  const { error: profErr } = await supabaseClient
+    .from('profiles')
+    .update({ role: nextRole })
+    .eq('id', userId);
+
+  if (profErr) {
+    showToast(`Seller status saved, but profile role failed: ${profErr.message}`, 'warning');
+  }
+
+  try {
+    if (status === 'approved') {
+      await createNotification(userId, 'Seller Application Approved!', 'Your shop is now active. Open Seller Centre to manage your products.');
+    } else if (status === 'suspended') {
+      await createNotification(userId, 'Shop Account Suspended', 'Your shop has been temporarily suspended due to unpaid admission/fees. Your products are hidden from buyers until settled.');
+    } else if (status === 'rejected') {
+      await createNotification(userId, 'Seller Application Rejected', 'Your shop application was rejected by the admin. Check Apply Shop for details or submit a new application.');
+    }
+  } catch (notifErr) {
+    console.warn('Notification warning:', notifErr);
   }
 
   showToast(`Seller status updated to ${status}.`);
