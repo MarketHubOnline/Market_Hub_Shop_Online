@@ -496,7 +496,7 @@ export function renderMeHubStats() {
   const orders = state.buyerOrders || [];
   const toPay = orders.filter(o => o.status === 'pending').length;
   const toShip = orders.filter(o => o.status === 'confirmed').length;
-  const toReceive = orders.filter(o => o.status === 'shipped').length;
+  const toReceive = orders.filter(o => ['shipped', 'out_for_delivery'].includes(o.status)).length;
   const toRate = getUnratedDeliveredCount();
 
   const setBadge = (id, n) => {
@@ -641,7 +641,7 @@ export function renderBuyerOrders() {
   let filteredOrders = state.buyerOrders;
   if (activePurchaseStage === 'to-pay') filteredOrders = state.buyerOrders.filter(o => o.status === 'pending');
   else if (activePurchaseStage === 'to-ship') filteredOrders = state.buyerOrders.filter(o => o.status === 'confirmed');
-  else if (activePurchaseStage === 'to-receive') filteredOrders = state.buyerOrders.filter(o => o.status === 'shipped');
+  else if (activePurchaseStage === 'to-receive') filteredOrders = state.buyerOrders.filter(o => ['shipped', 'out_for_delivery'].includes(o.status));
   else if (activePurchaseStage === 'to-rate') {
     filteredOrders = state.buyerOrders.filter(o => {
       if (o.status !== 'delivered') return false;
@@ -658,7 +658,7 @@ export function renderBuyerOrders() {
     return;
   }
 
-  const steps = ['pending', 'confirmed', 'shipped', 'delivered'];
+  const steps = ['pending', 'confirmed', 'shipped', 'out_for_delivery', 'delivered'];
   const deletableCount = filteredOrders.filter(o => canDeleteOrderHistory(o)).length;
 
   const historyToolbarHtml = `
@@ -688,7 +688,7 @@ export function renderBuyerOrders() {
         <div class="row-between">
           <div>
             <strong>Order #${escapeHtml(String(o.id).slice(0, 8).toUpperCase())}</strong>
-            <span class="badge status-${escapeHtml(o.status)}" style="margin-left:0.4rem;">${escapeHtml(o.status)}</span>
+            <span class="badge status-${escapeHtml(o.status)}" style="margin-left:0.4rem;">${escapeHtml(String(o.status).replace(/_/g, ' '))}</span>
             <div style="font-size:0.78rem;color:var(--muted);margin-top:0.2rem;">
               🏪 <strong>${escapeHtml(o.shop_name || 'Seller')}</strong> • ${new Date(o.created_at).toLocaleString()}
             </div>
@@ -699,13 +699,16 @@ export function renderBuyerOrders() {
           </div>
         </div>
 
+        ${o.status === 'out_for_delivery'
+          ? `<div style="background:#fff7ed;border:1px solid #fdba74;color:#c2410c;padding:0.55rem 0.85rem;border-radius:8px;font-size:0.82rem;font-weight:700;margin:0.65rem 0;">🛵 Parcel Out for Delivery — Your rider is on the way with your order!</div>`
+          : ''}
         ${isCancelled
           ? `<div class="cancelled-banner">This order was cancelled.</div>`
           : `<div class="order-stepper">
               ${steps.map((st, idx) => `
                 <div class="step-item ${idx < curIdx ? 'done' : (idx === curIdx ? 'current' : '')}">
                   <div class="step-dot">${idx < curIdx ? '✓' : idx + 1}</div>
-                  <div style="text-transform:capitalize;">${st}</div>
+                  <div style="text-transform:capitalize;">${st.replace(/_/g, ' ')}</div>
                 </div>
               `).join('')}
             </div>`}
