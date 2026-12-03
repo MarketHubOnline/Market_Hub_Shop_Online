@@ -11,6 +11,7 @@ import {
   showToast
 } from './utils.js';
 import { openAuthModal, loadUserSession } from './auth.js';
+import { createNotification } from './chat.js';
 import { loadMarketplaceData } from './marketplace.js';
 
 function getLocalDateKey(dateInput) {
@@ -169,7 +170,7 @@ export async function loadSellerDashboard() {
   const kpiListings = document.getElementById('seller-kpi-listings');
 
   if (kpiPending) kpiPending.textContent = state.sellerOrders.filter(o => o.status === 'pending').length;
-  if (kpiActive) kpiActive.textContent = state.sellerOrders.filter(o => ['confirmed', 'shipped'].includes(o.status)).length;
+  if (kpiActive) kpiActive.textContent = state.sellerOrders.filter(o => ['confirmed', 'shipped', 'out_for_delivery'].includes(o.status)).length;
   if (kpiDelivered) kpiDelivered.textContent = state.sellerOrders.filter(o => o.status === 'delivered').length;
   if (kpiListings) kpiListings.textContent = myProds.length;
 
@@ -251,7 +252,7 @@ export function renderSellerOrders() {
         <div class="row-between">
           <div>
             <strong>Order #${escapeHtml(String(o.id).slice(0, 8).toUpperCase())}</strong>
-            <span class="badge status-${escapeHtml(o.status)}" style="margin-left:0.35rem;">${escapeHtml(o.status)}</span>
+            <span class="badge status-${escapeHtml(o.status)}" style="margin-left:0.35rem;">${escapeHtml(String(o.status).replace(/_/g, ' '))}</span>
             <div style="font-size:0.8rem;color:var(--text-secondary);margin-top:0.2rem;">
               Buyer: <strong>${escapeHtml(o.buyer_name)}</strong> (${escapeHtml(o.buyer_phone)})
             </div>
@@ -288,6 +289,7 @@ export function renderSellerOrders() {
               <option value="pending" ${o.status === 'pending' ? 'selected' : ''}>Pending</option>
               <option value="confirmed" ${o.status === 'confirmed' ? 'selected' : ''}>Confirmed</option>
               <option value="shipped" ${o.status === 'shipped' ? 'selected' : ''}>Shipped</option>
+              <option value="out_for_delivery" ${o.status === 'out_for_delivery' ? 'selected' : ''}>Out for Delivery</option>
               <option value="delivered" ${o.status === 'delivered' ? 'selected' : ''}>Delivered</option>
               <option value="cancelled" ${o.status === 'cancelled' ? 'selected' : ''}>Cancelled</option>
             </select>
@@ -392,6 +394,29 @@ export async function updateSellerOrderStatus(orderId, newStatus) {
   const { error } = await supabaseClient.from('orders').update(updates).eq('id', orderId);
   if (error) return showToast(error.message, 'error');
 
+  if (existingOrder?.buyer_id) {
+    const orderCode = String(orderId).slice(0, 8).toUpperCase();
+    if (newStatus === 'out_for_delivery') {
+      await createNotification(
+        existingOrder.buyer_id,
+        'Parcel Out for Delivery!',
+        `Your order #${orderCode} from ${existingOrder.shop_name || 'the seller'} is now out for delivery. Please get ready to receive your item.`
+      );
+    } else if (newStatus === 'shipped') {
+      await createNotification(
+        existingOrder.buyer_id,
+        'Order Shipped',
+        `Your order #${orderCode} has been shipped by ${existingOrder.shop_name || 'the seller'}.`
+      );
+    } else if (newStatus === 'delivered') {
+      await createNotification(
+        existingOrder.buyer_id,
+        'Order Delivered — Rate Your Item',
+        `Your order #${orderCode} has been delivered! Tap My Purchases -> To Rate to leave a review.`
+      );
+    }
+  }
+
   if (newStatus === 'cancelled' && prevStatus !== 'cancelled' && existingOrder) {
     const items = Array.isArray(existingOrder.items) ? existingOrder.items : [];
     for (const it of items) {
@@ -412,7 +437,7 @@ export async function updateSellerOrderStatus(orderId, newStatus) {
     await loadMarketplaceData();
   }
 
-  showToast(`Order marked as ${newStatus}.`);
+  showToast(`Order marked as ${newStatus.replace(/_/g, ' ')}.`);
   await loadSellerDashboard();
 }
 
