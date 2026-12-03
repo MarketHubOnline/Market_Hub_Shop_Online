@@ -47,7 +47,6 @@
           <button id="nav-chat-btn" class="top-link-btn hidden" onclick="openChatHub()">
             💬 Messages <span id="header-chat-badge" class="notif-badge hidden">0</span>
           </button>
-          <button id="pwa-install-btn" class="top-link-btn hidden" onclick="triggerPwaInstall()" style="background:rgba(255,255,255,0.22);border:1px solid rgba(255,255,255,0.4);">📲 Install App</button>
         </div>
 
         <div class="top-link-group">
@@ -112,6 +111,10 @@
             <span onclick="quickTagFreeShip()">🚚 Free Delivery</span>
           </div>
         </div>
+
+        <button type="button" id="pwa-install-btn" class="header-mobile-install-btn hidden" onclick="triggerPwaInstall()" title="Install MarketHub App">
+          📲 <span>Install</span>
+        </button>
 
         <div class="header-right-icons">
           <button class="header-cart-btn" onclick="openCartModal()" title="Shopping Cart">
@@ -1642,6 +1645,20 @@
   </div>
 
 
+  <!-- MODAL 7B: MOBILE INSTALL APP GUIDE (FOR NON-TECHY / iOS / MESSENGER) -->
+  <div id="pwa-install-guide-modal" class="modal-backdrop hidden" onclick="if(event.target===this) closePwaInstallGuide()">
+    <div class="modal" style="max-width:410px;">
+      <div class="row-between" style="margin-bottom:0.75rem;">
+        <h3 style="margin:0;color:var(--primary-deep);">📲 Install MarketHub App</h3>
+        <button type="button" class="secondary sm" onclick="closePwaInstallGuide()">✕</button>
+      </div>
+      <div id="pwa-install-guide-body" style="font-size:0.86rem;line-height:1.55;color:var(--text-secondary);"></div>
+      <div style="margin-top:1rem;display:flex;justify-content:flex-end;">
+        <button type="button" class="shop-cta sm" onclick="closePwaInstallGuide()">Got it</button>
+      </div>
+    </div>
+  </div>
+
   <!-- MODAL 8: MOBILE NOTIFICATIONS -->
   <div id="mobile-notif-modal" class="modal-backdrop hidden" onclick="if(event.target===this) closeMobileNotifModal()">
     <div class="modal" style="max-width:440px;padding:0;overflow:hidden;">
@@ -1700,7 +1717,7 @@
   <div id="toast-container" class="toast-container"></div>
 
 <!-- Modular ES6 Entry Point -->
-  <script type="module" src="js/chat.js?v=20261203_12"></script>
+  <script type="module" src="js/chat.js?v=20261203_13"></script>
   <script>
     if ('serviceWorker' in navigator) {
       let swRefreshing = false;
