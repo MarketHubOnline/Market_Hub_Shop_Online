@@ -496,37 +496,52 @@ export function renderAutoDetectedVouchers() {
     const shopName = state.allSellers.find(s => s.user_id === v.seller_id)?.shop_name || v.shop_name || 'Shop';
     const discLabel = formatVoucherBadgeLabel(v);
     const missingAmt = Math.max(0, minSpend - shopSub);
-    const isFreeShipVoucher = v.discount_type === 'free_shipping';
+    const isFreeShip = v.discount_type === 'free_shipping';
+    const isPercent = v.discount_type === 'percent';
+    const stubClass = isFreeShip ? 'type-freeship' : (isPercent ? 'type-percent' : 'type-fixed');
+    const stubIcon = isFreeShip ? '🚚' : (isPercent ? '🏷️' : '💵');
+    const stubText = isFreeShip ? 'FREE\nSHIP' : (isPercent ? `${Number(v.discount_value)}%\nOFF` : `${formatPeso(v.discount_value)}\nOFF`);
 
     if (isEligible) {
       return `
-        <div onclick="selectAutoVoucher('${escapeHtml(v.id)}')"
-          style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;padding:0.5rem 0.75rem;margin-bottom:0.4rem;border-radius:6px;cursor:pointer;border:1.5px solid ${isApplied ? '#15803d' : (isFreeShipVoucher ? '#0284c7' : '#86efac')};background:${isApplied ? '#dcfce7' : '#f0fdf4'};">
-          <div style="min-width:0;">
-            <div style="font-size:0.78rem;font-weight:800;color:${isFreeShipVoucher ? '#0369a1' : 'var(--primary-deep)'};">
-              ${escapeHtml(v.code)} — <span>${discLabel}</span>
-            </div>
-            <div style="font-size:0.7rem;color:var(--text-secondary);">
-              🏪 ${escapeHtml(shopName)} • Min. spend ${formatPeso(minSpend)}
-            </div>
+        <div class="voucher-ticket ${isApplied ? 'is-applied' : ''}" onclick="selectAutoVoucher('${escapeHtml(v.id)}')" style="cursor:pointer;margin-bottom:0.45rem;">
+          <div class="voucher-stub ${stubClass}">
+            <div class="voucher-stub-icon">${stubIcon}</div>
+            <div class="voucher-stub-label" style="white-space:pre-line;">${stubText}</div>
           </div>
-          <button type="button" class="sm ${isApplied ? 'success-btn' : 'shop-cta'}" style="flex-shrink:0;">
-            ${isApplied ? '✓ Applied' : 'Apply'}
-          </button>
+          <div class="voucher-body">
+            <div style="min-width:0;">
+              <div style="font-size:0.79rem;font-weight:800;color:var(--text);">
+                ${escapeHtml(v.code)} — <span>${discLabel}</span>
+              </div>
+              <div style="font-size:0.7rem;color:var(--text-secondary);margin-top:0.12rem;">
+                🏪 ${escapeHtml(shopName)} • Min. spend ${formatPeso(minSpend)}
+              </div>
+            </div>
+            <button type="button" class="sm ${isApplied ? 'success-btn' : 'shop-cta'}" style="flex-shrink:0;">
+              ${isApplied ? '✓ Applied' : 'Apply'}
+            </button>
+          </div>
         </div>
       `;
     } else {
       return `
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;padding:0.45rem 0.75rem;margin-bottom:0.4rem;border-radius:6px;border:1px dashed #cbd5e1;background:#f8fafc;opacity:0.85;">
-          <div style="min-width:0;">
-            <div style="font-size:0.75rem;font-weight:700;color:#475569;">
-              🔒 ${escapeHtml(v.code)} — ${discLabel} (${escapeHtml(shopName)})
-            </div>
-            <div style="font-size:0.69rem;color:#b45309;font-weight:600;">
-              Add ${formatPeso(missingAmt)} more to unlock (Min. ${formatPeso(minSpend)})
-            </div>
+        <div class="voucher-ticket is-locked" style="margin-bottom:0.45rem;">
+          <div class="voucher-stub ${stubClass}" style="filter:grayscale(0.45);">
+            <div class="voucher-stub-icon">🔒</div>
+            <div class="voucher-stub-label" style="white-space:pre-line;">${stubText}</div>
           </div>
-          <span class="badge" style="font-size:0.65rem;flex-shrink:0;">Locked</span>
+          <div class="voucher-body">
+            <div style="min-width:0;">
+              <div style="font-size:0.76rem;font-weight:700;color:#475569;">
+                ${escapeHtml(v.code)} (${escapeHtml(shopName)})
+              </div>
+              <div style="font-size:0.69rem;color:#b45309;font-weight:600;margin-top:0.12rem;">
+                Add ${formatPeso(missingAmt)} more to unlock (Min. ${formatPeso(minSpend)})
+              </div>
+            </div>
+            <span class="badge" style="font-size:0.65rem;flex-shrink:0;">Locked</span>
+          </div>
         </div>
       `;
     }
