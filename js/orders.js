@@ -497,7 +497,7 @@ export function renderBuyerOrders() {
   const historyToolbarHtml = `
     <div class="row-between" style="margin-bottom:0.75rem;padding:0.65rem 0.9rem;background:#f8fafc;border:1px solid var(--border);border-radius:8px;gap:0.5rem;flex-wrap:wrap;">
       <div style="font-size:0.78rem;color:var(--text-secondary);">
-        <strong>Purchase History:</strong> Pwede burahin ang <strong>Delivered</strong> at <strong>Cancelled</strong> orders sa iyong view. Naka-lock ang ongoing orders.
+        <strong>Purchase History:</strong> You can remove <strong>Delivered</strong> and <strong>Cancelled</strong> orders from your view. Ongoing orders are locked.
       </div>
       <button
         type="button"
@@ -568,7 +568,7 @@ export function renderBuyerOrders() {
             ${o.status === 'pending' ? `<button class="danger-outline sm" onclick="cancelBuyerOrder('${escapeHtml(o.id)}')">Cancel Order</button>` : ''}
             ${canDelete
               ? `<button class="danger-outline sm" onclick="deletePurchaseHistoryOrder('${escapeHtml(o.id)}')">🗑️ Delete</button>`
-              : `<button class="secondary sm" disabled title="Ongoing pa ang order—hindi pa puwedeng burahin" style="opacity:0.5;cursor:not-allowed;">🔒 Ongoing</button>`}
+              : `<button class="secondary sm" disabled title="Order is still ongoing and cannot be deleted yet" style="opacity:0.5;cursor:not-allowed;">🔒 Ongoing</button>`}
           </div>
         </div>
       </div>
@@ -582,9 +582,9 @@ export async function deletePurchaseHistoryOrder(orderId) {
   if (!supabaseClient || !state.currentUser || !orderId) return;
   const order = state.buyerOrders.find(o => String(o.id) === String(orderId));
   if (!order || !canDeleteOrderHistory(order)) {
-    return showToast('Ongoing pa ang order—hindi pa ito puwedeng burahin.', 'warning');
+    return showToast('This order is still ongoing and cannot be deleted yet.', 'warning');
   }
-  if (!confirm('Itago/burahin ang order record na ito sa iyong purchase history?')) return;
+  if (!confirm('Remove this order record from your purchase history?')) return;
 
   const { data: updatedRows, error } = await supabaseClient
     .from('orders')
@@ -594,23 +594,23 @@ export async function deletePurchaseHistoryOrder(orderId) {
     .in('status', DELETABLE_ORDER_STATUSES)
     .select('id');
 
-  if (error) return showToast(error.message || 'Hindi ma-update ang history.', 'error');
+  if (error) return showToast(error.message || 'Could not update purchase history.', 'error');
   if (!updatedRows || updatedRows.length === 0) {
-    return showToast('Walang na-update—i-check ang orders table policy.', 'warning');
+    return showToast('No records were updated. Please check your orders table policy.', 'warning');
   }
 
   state.buyerOrders = state.buyerOrders.filter(o => String(o.id) !== String(orderId));
   renderBuyerOrders();
-  showToast('Nabura na sa iyong purchase history.');
+  showToast('Order removed from your purchase history.');
 }
 
 export async function clearCompletedOrCancelledPurchaseHistory() {
   if (!supabaseClient || !state.currentUser) return;
   const deletable = state.buyerOrders.filter(o => canDeleteOrderHistory(o));
   if (!deletable.length) {
-    return showToast('Walang Delivered o Cancelled order na puwedeng burahin.', 'warning');
+    return showToast('No Delivered or Cancelled orders available to clear.', 'warning');
   }
-  if (!confirm(`Itago/burahin ang ${deletable.length} Delivered/Cancelled order(s) sa iyong purchase history?`)) return;
+  if (!confirm(`Remove ${deletable.length} Delivered/Cancelled order(s) from your purchase history?`)) return;
 
   const { data: updatedRows, error } = await supabaseClient
     .from('orders')
@@ -619,15 +619,15 @@ export async function clearCompletedOrCancelledPurchaseHistory() {
     .in('status', DELETABLE_ORDER_STATUSES)
     .select('id');
 
-  if (error) return showToast(error.message || 'Hindi malinis ang history.', 'error');
+  if (error) return showToast(error.message || 'Could not clear purchase history.', 'error');
   if (!updatedRows || updatedRows.length === 0) {
-    return showToast('Walang na-update—i-check ang orders table policy.', 'warning');
+    return showToast('No records were updated. Please check your orders table policy.', 'warning');
   }
 
   const hiddenIds = new Set(updatedRows.map(r => String(r.id)));
   state.buyerOrders = state.buyerOrders.filter(o => !hiddenIds.has(String(o.id)));
   renderBuyerOrders();
-  showToast('Nalinis na ang iyong completed/cancelled purchase history.');
+  showToast('Completed and cancelled purchase history cleared.');
 }
 
 export async function cancelBuyerOrder(orderId) {
