@@ -427,25 +427,36 @@ export async function loadAvailableVouchersWallet() {
   }
 
   grid.innerHTML = active.map(v => {
-    const discLabel = v.discount_type === 'percent'
-      ? `${Number(v.discount_value)}% OFF`
-      : `${formatPeso(v.discount_value)} OFF`;
+    const isFreeShip = v.discount_type === 'free_shipping';
+    const isPercent = v.discount_type === 'percent';
+    const stubClass = isFreeShip ? 'type-freeship' : (isPercent ? 'type-percent' : 'type-fixed');
+    const stubIcon = isFreeShip ? '🚚' : (isPercent ? '🏷️' : '💵');
+    const stubLabel = isFreeShip ? 'FREE\nSHIP' : (isPercent ? `${Number(v.discount_value)}%\nOFF` : `${formatPeso(v.discount_value)}\nOFF`);
+    const headline = isFreeShip
+      ? (Number(v.discount_value || 0) > 0 ? `Free Shipping (Up to ${formatPeso(v.discount_value)})` : '100% Free Shipping')
+      : (isPercent ? `${Number(v.discount_value)}% OFF Discount` : `${formatPeso(v.discount_value)} OFF Voucher`);
     const leftCount = Math.max(0, Number(v.usage_limit || 0) - Number(v.used_count || 0));
 
     return `
-      <div style="border:1.5px dashed #16a34a;background:linear-gradient(135deg,#f0fdf4,#ffffff);border-radius:10px;padding:0.9rem 1rem;display:flex;justify-content:space-between;align-items:center;gap:0.75rem;">
-        <div>
-          <span class="badge seller" style="margin-bottom:0.3rem;display:inline-block;">🏪 ${escapeHtml(v.shop_name)}</span>
-          <div style="font-size:1.15rem;font-weight:800;color:var(--primary-dark);">${discLabel}</div>
-          <div style="font-size:0.76rem;color:var(--text-secondary);margin-top:0.15rem;">
-            Min. Spend: <strong>${formatPeso(v.min_spend)}</strong> • ${leftCount} left
-          </div>
-          <div style="font-size:0.72rem;color:var(--muted);margin-top:0.15rem;">
-            Code: <strong style="color:var(--primary-deep);letter-spacing:0.04em;">${escapeHtml(v.code)}</strong>
-            ${v.expires_at ? ` • Valid until ${new Date(v.expires_at).toLocaleDateString()}` : ''}
-          </div>
+      <div class="voucher-ticket">
+        <div class="voucher-stub ${stubClass}">
+          <div class="voucher-stub-icon">${stubIcon}</div>
+          <div class="voucher-stub-label" style="white-space:pre-line;">${stubLabel}</div>
         </div>
-        <button type="button" class="shop-cta sm" onclick="copyVoucherCode('${escapeHtml(v.code)}')">📋 Copy Code</button>
+        <div class="voucher-body">
+          <div style="min-width:0;">
+            <span class="badge seller" style="margin-bottom:0.25rem;display:inline-block;font-size:0.64rem;">🏪 ${escapeHtml(v.shop_name)}</span>
+            <div style="font-size:0.9rem;font-weight:800;color:var(--text);">${headline}</div>
+            <div style="font-size:0.74rem;color:var(--text-secondary);margin-top:0.12rem;">
+              Min. Spend: <strong>${formatPeso(v.min_spend)}</strong> • ${leftCount} left
+            </div>
+            <div style="font-size:0.7rem;color:var(--muted);margin-top:0.12rem;">
+              Code: <strong style="color:var(--primary-deep);">${escapeHtml(v.code)}</strong>
+              ${v.expires_at ? ` • Until ${new Date(v.expires_at).toLocaleDateString()}` : ''}
+            </div>
+          </div>
+          <button type="button" class="shop-cta sm" style="flex-shrink:0;" onclick="copyVoucherCode('${escapeHtml(v.code)}')">📋 Copy</button>
+        </div>
       </div>
     `;
   }).join('');
