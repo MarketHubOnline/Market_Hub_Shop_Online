@@ -1149,23 +1149,58 @@
             </form>
           </div>
 
-          <!-- PANEL B: DEFAULT ADDRESS -->
+          <!-- PANEL B: MY ADDRESSES (HOME / OFFICE / OTHER) -->
           <div id="acct-panel-address" class="panel hidden">
-            <h3 style="margin:0 0 0.25rem;">📍 Default Delivery Address</h3>
-            <p style="margin:0 0 1rem;font-size:0.8rem;color:var(--muted);">Saved address auto-fills during checkout so you can place orders faster.</p>
-            <form onsubmit="saveUserDefaultAddress(event)">
-              <div class="form-grid">
-                <div>
-                  <label class="field-label">Default Barangay / Municipality</label>
-                  <input type="text" id="prof-default-barangay" placeholder="e.g. Brgy. Dangay, Roxas" />
+            <h3 style="margin:0 0 0.25rem;">📍 My Delivery Addresses (Home / Office)</h3>
+            <p style="margin:0 0 1rem;font-size:0.8rem;color:var(--muted);">Save multiple addresses (Home, Office, or Other) and switch between them in 1 click during checkout.</p>
+
+            <div id="saved-addresses-list"></div>
+
+            <div style="border-top:1px dashed var(--border);padding-top:1rem;margin-top:0.5rem;">
+              <h4 style="margin:0 0 0.65rem;font-size:0.92rem;color:var(--primary-deep);">➕ Add / Edit Delivery Address</h4>
+              <form onsubmit="saveAddressBookEntry(event)">
+                <input type="hidden" id="addr-book-edit-id" />
+                <input type="hidden" id="addr-book-label" value="Home" />
+
+                <div style="margin-bottom:0.75rem;">
+                  <label class="field-label">Address Label *</label>
+                  <div style="display:flex;gap:0.45rem;flex-wrap:wrap;">
+                    <button type="button" class="payment-pill-btn addr-label-pill active" data-label="Home" onclick="selectAddressLabelPreset('Home')">🏠 Home</button>
+                    <button type="button" class="payment-pill-btn addr-label-pill" data-label="Office" onclick="selectAddressLabelPreset('Office')">🏢 Office</button>
+                    <button type="button" class="payment-pill-btn addr-label-pill" data-label="Other" onclick="selectAddressLabelPreset('Other')">📍 Other</button>
+                  </div>
                 </div>
-                <div>
-                  <label class="field-label">Complete Street / House / Landmark</label>
-                  <input type="text" id="prof-default-address" placeholder="Sitio / Street / House No." />
+
+                <div class="form-grid">
+                  <div>
+                    <label class="field-label">Recipient Full Name *</label>
+                    <input type="text" id="addr-book-name" required placeholder="Full name" />
+                  </div>
+                  <div>
+                    <label class="field-label">Mobile Number *</label>
+                    <input type="text" id="addr-book-phone" required placeholder="09XX-XXX-XXXX" />
+                  </div>
+                  <div>
+                    <label class="field-label">Barangay / Municipality *</label>
+                    <input type="text" id="addr-book-barangay" list="barangay-suggestions" required placeholder="e.g. Brgy. Dangay, Roxas" />
+                  </div>
+                  <div>
+                    <label class="field-label">Complete Street / House / Office *</label>
+                    <input type="text" id="addr-book-street" required placeholder="Sitio / Street / Bldg / Floor / Landmark" />
+                  </div>
                 </div>
-              </div>
-              <button type="submit" class="shop-cta" style="margin-top:0.85rem;">Save Address</button>
-            </form>
+
+                <label style="display:inline-flex;align-items:center;gap:0.45rem;font-size:0.82rem;margin-top:0.75rem;cursor:pointer;">
+                  <input type="checkbox" id="addr-book-is-default" style="width:auto;" />
+                  <span>Set as Default Delivery Address</span>
+                </label>
+
+                <div style="display:flex;gap:0.5rem;margin-top:0.85rem;">
+                  <button type="submit" id="addr-book-submit-btn" class="shop-cta">➕ Save New Address</button>
+                  <button type="button" id="addr-book-cancel-btn" class="secondary hidden" onclick="resetAddressBookForm()">Cancel</button>
+                </div>
+              </form>
+            </div>
           </div>
 
           <!-- PANEL C: CHANGE PASSWORD -->
@@ -1273,19 +1308,29 @@
               <span>📍 Delivery Address</span>
             </div>
 
-            <!-- Read-Only Display Mode (Auto-filled from Profile) -->
+            <!-- Read-Only Display Mode (Auto-filled from Selected Saved Address) -->
             <div id="checkout-address-display" style="display:flex;justify-content:space-between;align-items:center;gap:0.85rem;flex-wrap:wrap;">
               <div style="font-size:0.86rem;line-height:1.45;color:var(--text);">
+                <span id="disp-checkout-label-badge" class="badge seller" style="margin-right:0.4rem;font-size:0.65rem;">🏠 Home</span>
                 <strong id="disp-checkout-name-phone">Recipient Name (Phone)</strong>
                 <span id="disp-checkout-full-address" style="margin-left:0.55rem;color:var(--text-secondary);">Barangay, Complete Address</span>
-                <span class="badge seller" style="margin-left:0.45rem;font-size:0.65rem;">Default</span>
               </div>
-              <button type="button" class="text-link-btn" style="font-weight:700;font-size:0.82rem;text-decoration:none;flex-shrink:0;" onclick="toggleCheckoutAddressEdit(true)">Change</button>
+              <button type="button" class="text-link-btn" style="font-weight:700;font-size:0.82rem;text-decoration:none;flex-shrink:0;" onclick="toggleCheckoutAddressEdit(true)">Switch / Change</button>
             </div>
 
-            <!-- Collapsible Address Edit Form (Opens only if empty or "Change" is clicked) -->
+            <!-- Collapsible Saved Address Picker + Add/Edit Form -->
             <div id="checkout-address-edit-box" class="hidden" style="margin-top:0.65rem;padding-top:0.65rem;border-top:1px dashed var(--border);">
+              <div id="checkout-saved-addresses-picker"></div>
+
               <div class="form-grid">
+                <div>
+                  <label class="field-label">Deliver To (Label) *</label>
+                  <select id="checkout-address-label">
+                    <option value="Home">🏠 Home</option>
+                    <option value="Office">🏢 Office</option>
+                    <option value="Other">📍 Other</option>
+                  </select>
+                </div>
                 <div>
                   <label class="field-label">Recipient Full Name *</label>
                   <input type="text" id="checkout-name" required placeholder="Full name" />
@@ -1299,9 +1344,9 @@
                   <input type="text" id="checkout-barangay" list="barangay-suggestions" placeholder="Type or select barangay..." oninput="recalculateCartCheckoutTotals()" />
                   <datalist id="barangay-suggestions"></datalist>
                 </div>
-                <div>
-                  <label class="field-label">Complete Street / House Address *</label>
-                  <input type="text" id="checkout-address" required placeholder="Sitio / Street / Landmark" />
+                <div style="grid-column:1/-1;">
+                  <label class="field-label">Complete Street / House / Office Address *</label>
+                  <input type="text" id="checkout-address" required placeholder="Sitio / Street / Bldg / Landmark" />
                 </div>
               </div>
               <div style="display:flex;justify-content:flex-end;gap:0.45rem;margin-top:0.65rem;">
@@ -1544,7 +1589,7 @@
   <div id="toast-container" class="toast-container"></div>
 
 <!-- Modular ES6 Entry Point -->
-  <script type="module" src="js/chat.js?v=20261203_1"></script>
+  <script type="module" src="js/chat.js?v=20261202_3"></script>
   <script>
     if ('serviceWorker' in navigator) {
       let swRefreshing = false;
