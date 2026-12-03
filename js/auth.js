@@ -114,7 +114,7 @@ function attachAuthStateWatcher() {
   });
 }
 
-export async function loadUserSession() {
+export async function loadUserSession({ skipMarketplaceReload = false } = {}) {
   if (!supabaseClient) {
     loadCartForCurrentUser();
     loadDemoFallbackData();
@@ -132,7 +132,7 @@ export async function loadUserSession() {
     state.currentSellerRecord = null;
     loadCartForCurrentUser();
     updateAuthUI();
-    await loadMarketplaceData();
+    if (!skipMarketplaceReload) await loadMarketplaceData();
     return;
   }
 
@@ -150,7 +150,7 @@ export async function loadUserSession() {
         loadCartForCurrentUser();
         updateAuthUI();
         showToast('Session expired. Please sign in again.', 'warning');
-        await loadMarketplaceData();
+        if (!skipMarketplaceReload) await loadMarketplaceData();
         return;
       }
       state.currentUser = refreshed.user;
@@ -200,7 +200,7 @@ export async function loadUserSession() {
   }
 
   updateAuthUI();
-  await loadMarketplaceData();
+  if (!skipMarketplaceReload) await loadMarketplaceData();
 }
 
 export function updateAuthUI() {
