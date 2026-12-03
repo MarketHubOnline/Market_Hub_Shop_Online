@@ -97,7 +97,8 @@ export function loadCartForCurrentUser() {
       if (guestCart.length > 0) {
         guestCart.forEach(gItem => {
           if (gItem.seller_id === state.currentUser.id) return;
-          const existing = savedUserCart.find(u => String(u.product_id) === String(gItem.product_id));
+          const gKey = gItem.cart_key || String(gItem.product_id);
+          const existing = savedUserCart.find(u => (u.cart_key || String(u.product_id)) === gKey);
           if (existing) {
             existing.qty += Number(gItem.qty || 1);
           } else {
@@ -137,7 +138,6 @@ export function updateCartBadge() {
 }
 
 export function addToCartById(productId, qty = 1, variantOverride = null) {
-  if (!ensureShopReadyForBuyer(false)) return false;
 
   const prod = state.allProducts.find(p => String(p.id) === String(productId));
   if (!prod) return false;
@@ -192,29 +192,29 @@ export function addToCartById(productId, qty = 1, variantOverride = null) {
 
 export function addFromPdpToCart() {
   if (!state.activePdpProduct) return;
-  if (!ensureShopReadyForBuyer(false)) return;
   const qty = parseInt(document.getElementById('pdp-qty').value, 10) || 1;
   const v = getSelectedPdpVariantPayload();
   addToCartById(state.activePdpProduct.id, qty, v);
 }
 
 export function quickBuyNowById(productId) {
-  if (!ensureShopReadyForBuyer(true)) return;
   const added = addToCartById(productId, 1);
-  if (added) openCartModal();
+  if (!added) return;
+  if (!ensureShopReadyForBuyer(true)) return;
+  openCartModal();
 }
 
 export function buyNowFromPdp() {
   if (!state.activePdpProduct) return;
-  if (!ensureShopReadyForBuyer(true)) return;
   const qty = parseInt(document.getElementById('pdp-qty').value, 10) || 1;
   const v = getSelectedPdpVariantPayload();
   const added = addToCartById(state.activePdpProduct.id, qty, v);
-  if (added) openCartModal();
+  if (!added) return;
+  if (!ensureShopReadyForBuyer(true)) return;
+  openCartModal();
 }
 
 export async function openCartModal() {
-  if (!ensureShopReadyForBuyer(false)) return;
   populateBarangaySuggestions();
   syncCheckoutAddressFromProfile();
   document.getElementById('cart-modal').classList.remove('hidden');
