@@ -1364,6 +1364,7 @@ export function renderSellerProductsTable() {
         </td>
         <td>
           <div style="display:flex;gap:0.35rem;">
+            <button class="secondary sm" onclick="shareProductLink('${escapeHtml(p.id)}')" title="Share Product Link">🔗 Share</button>
             <button class="secondary sm" onclick="editSellerProduct('${escapeHtml(p.id)}')">✏️ Edit</button>
             <button class="danger-outline sm" onclick="deleteSellerProduct('${escapeHtml(p.id)}')">🗑️ Delete</button>
           </div>
@@ -1534,7 +1535,15 @@ export async function saveSellerShippingAndQr(e) {
   await loadSellerDashboard();
 }
 
+export function shareSellerShopLink() {
+  if (!state.currentUser) return;
+  if (typeof window.shareShopLink === 'function') {
+    window.shareShopLink(state.currentUser.id);
+  }
+}
+
 Object.assign(window, {
+  shareSellerShopLink,
   openSellerApplyModal,
   closeSellerApplyModal,
   submitSellerApplication,
