@@ -1,13 +1,20 @@
 // =========================================================
-// SHOPPING CART, SHOPEE-STYLE GROUPED CHECKOUT & AUTO-VOUCHERS
+// SHOPPING CART, SHOPEE-STYLE GROUPED CHECKOUT, MULTI-ADDRESS & AUTO-VOUCHERS
 // =========================================================
 import { supabaseClient, state, PLACEHOLDER_IMG } from './config.js';
 import { escapeHtml, formatPeso, getProductImages, showToast } from './utils.js';
 import { renderCheckoutQrSellers } from './checkout.js';
 import { getSelectedPdpVariantPayload } from './productDetail.js';
+import {
+  getUserSavedAddresses,
+  getDefaultUserAddress,
+  persistUserAddresses,
+  getAddressLabelIcon
+} from './orders.js';
 
 let cartActiveVouchers = [];
 let appliedVoucherObj = null;
+let selectedCheckoutAddressId = null;
 
 function getCartStorageKey() {
   return state.currentUser?.id
@@ -46,19 +53,22 @@ export function ensureShopReadyForBuyer(requireFullAddress = false) {
   }
 
   if (requireFullAddress) {
+    const defAddr = getDefaultUserAddress();
     const barangay = String(
+      defAddr?.barangay ||
       profile.default_barangay ||
       document.getElementById('checkout-barangay')?.value ||
       ''
     ).trim();
     const address = String(
+      defAddr?.address ||
       profile.default_address ||
       document.getElementById('checkout-address')?.value ||
       ''
     ).trim();
 
     if (!barangay || !address) {
-      showToast('Please complete your Default Delivery Address before checking out.', 'warning');
+      showToast('Please add a Delivery Address (Home or Office) in My Addresses before checking out.', 'warning');
       if (typeof window.switchView === 'function') {
         window.switchView('orders', 'address');
       }
@@ -233,15 +243,90 @@ export function syncCheckoutAddressFromProfile() {
   const pEl = document.getElementById('checkout-phone');
   const bEl = document.getElementById('checkout-barangay');
   const aEl = document.getElementById('checkout-address');
+  const lEl = document.getElementById('checkout-address-label');
 
-  if (state.currentProfile) {
+  const savedList = getUserSavedAddresses();
+  const chosen = savedList.find(a => String(a.id) === String(selectedCheckoutAddressId))
+    || getDefaultUserAddress();
+
+  if (chosen) {
+    selectedCheckoutAddressId = chosen.id;
+    if (nEl) nEl.value = chosen.recipient_name || state.currentProfile?.full_name || '';
+    if (pEl) pEl.value = chosen.phone || state.currentProfile?.phone || '';
+    if (bEl) bEl.value = chosen.barangay || '';
+    if (aEl) aEl.value = chosen.address || '';
+    if (lEl) lEl.value = chosen.label || 'Home';
+  } else if (state.currentProfile) {
     if (nEl && !nEl.value && state.currentProfile.full_name) nEl.value = state.currentProfile.full_name;
     if (pEl && !pEl.value && state.currentProfile.phone) pEl.value = state.currentProfile.phone;
     if (bEl && !bEl.value && state.currentProfile.default_barangay) bEl.value = state.currentProfile.default_barangay;
     if (aEl && !aEl.value && state.currentProfile.default_address) aEl.value = state.currentProfile.default_address;
+    if (lEl && !lEl.value) lEl.value = 'Home';
   }
 
+  renderCheckoutSavedAddressesPicker();
   refreshCheckoutAddressCard();
+}
+
+export function renderCheckoutSavedAddressesPicker() {
+  const box = document.getElementById('checkout-saved-addresses-picker');
+  if (!box) return;
+  const list = getUserSavedAddresses();
+
+  if (!list.length) {
+    box.innerHTML = '';
+    return;
+  }
+
+  box.innerHTML = `
+    <div style="font-size:0.76rem;font-weight:700;color:var(--text-secondary);margin-bottom:0.4rem;">
+      Select Saved Address (Home / Office):
+    </div>
+    <div style="display:flex;flex-direction:column;gap:0.4rem;margin-bottom:0.75rem;">
+      ${list.map(a => {
+        const isSelected = String(selectedCheckoutAddressId) === String(a.id);
+        return `
+          <div
+            onclick="selectCheckoutSavedAddress('${escapeHtml(a.id)}')"
+            style="display:flex;justify-content:space-between;align-items:center;gap:0.6rem;padding:0.5rem 0.7rem;border-radius:6px;cursor:pointer;border:1.5px solid ${isSelected ? 'var(--primary)' : 'var(--border)'};background:${isSelected ? '#f0fdf4' : '#ffffff'};"
+          >
+            <div style="font-size:0.78rem;line-height:1.35;">
+              <span class="badge ${a.label === 'Office' ? 'ship-paid' : 'seller'}" style="font-size:0.65rem;">${getAddressLabelIcon(a.label)} ${escapeHtml(a.label || 'Home')}</span>
+              <strong>${escapeHtml(a.recipient_name)}</strong> (${escapeHtml(a.phone)})
+              <div style="color:var(--text-secondary);margin-top:0.15rem;">📍 ${escapeHtml(a.barangay)} — ${escapeHtml(a.address)}</div>
+            </div>
+            <span style="font-size:0.74rem;font-weight:700;color:${isSelected ? 'var(--primary-dark)' : 'var(--muted)'};flex-shrink:0;">
+              ${isSelected ? '✓ Selected' : 'Use'}
+            </span>
+          </div>
+        `;
+      }).join('')}
+    </div>
+  `;
+}
+
+export function selectCheckoutSavedAddress(addrId) {
+  const list = getUserSavedAddresses();
+  const chosen = list.find(a => String(a.id) === String(addrId));
+  if (!chosen) return;
+
+  selectedCheckoutAddressId = chosen.id;
+  const nEl = document.getElementById('checkout-name');
+  const pEl = document.getElementById('checkout-phone');
+  const bEl = document.getElementById('checkout-barangay');
+  const aEl = document.getElementById('checkout-address');
+  const lEl = document.getElementById('checkout-address-label');
+
+  if (nEl) nEl.value = chosen.recipient_name || '';
+  if (pEl) pEl.value = chosen.phone || '';
+  if (bEl) bEl.value = chosen.barangay || '';
+  if (aEl) aEl.value = chosen.address || '';
+  if (lEl) lEl.value = chosen.label || 'Home';
+
+  renderCheckoutSavedAddressesPicker();
+  refreshCheckoutAddressCard();
+  renderCartModal();
+  showToast(`Delivering to ${chosen.label || 'Home'} (${chosen.barangay})!`);
 }
 
 export function refreshCheckoutAddressCard() {
@@ -249,17 +334,23 @@ export function refreshCheckoutAddressCard() {
   const phoneVal = document.getElementById('checkout-phone')?.value.trim() || '';
   const brgyVal = document.getElementById('checkout-barangay')?.value.trim() || '';
   const addrVal = document.getElementById('checkout-address')?.value.trim() || '';
+  const labelVal = document.getElementById('checkout-address-label')?.value || 'Home';
 
   const dispRow = document.getElementById('checkout-address-display');
   const editBox = document.getElementById('checkout-address-edit-box');
   const namePhoneEl = document.getElementById('disp-checkout-name-phone');
   const fullAddrEl = document.getElementById('disp-checkout-full-address');
+  const labelBadgeEl = document.getElementById('disp-checkout-label-badge');
 
   const isComplete = Boolean(nameVal && phoneVal && brgyVal && addrVal);
 
   if (isComplete) {
     if (namePhoneEl) namePhoneEl.textContent = `${nameVal} (${phoneVal})`;
     if (fullAddrEl) fullAddrEl.textContent = `${brgyVal}, ${addrVal}`;
+    if (labelBadgeEl) {
+      labelBadgeEl.textContent = `${getAddressLabelIcon(labelVal)} ${labelVal}`;
+      labelBadgeEl.className = `badge ${labelVal === 'Office' ? 'ship-paid' : 'seller'}`;
+    }
     dispRow?.classList.remove('hidden');
     editBox?.classList.add('hidden');
   } else {
@@ -272,6 +363,7 @@ export function toggleCheckoutAddressEdit(showEdit) {
   const dispRow = document.getElementById('checkout-address-display');
   const editBox = document.getElementById('checkout-address-edit-box');
   if (showEdit) {
+    renderCheckoutSavedAddressesPicker();
     dispRow?.classList.add('hidden');
     editBox?.classList.remove('hidden');
   } else {
@@ -283,6 +375,7 @@ export function toggleCheckoutAddressEdit(showEdit) {
 export async function saveCheckoutAddressToProfile() {
   if (!ensureShopReadyForBuyer(false)) return;
 
+  const labelVal = document.getElementById('checkout-address-label')?.value || 'Home';
   const nameVal = document.getElementById('checkout-name')?.value.trim() || '';
   const phoneVal = document.getElementById('checkout-phone')?.value.trim() || '';
   const brgyVal = document.getElementById('checkout-barangay')?.value.trim() || '';
@@ -292,28 +385,41 @@ export async function saveCheckoutAddressToProfile() {
     return showToast('Please fill in Name, Phone, Barangay, and Address.', 'warning');
   }
 
-  if (supabaseClient && state.currentUser) {
-    const { error } = await supabaseClient
-      .from('profiles')
-      .update({
-        full_name: nameVal,
-        phone: phoneVal,
-        default_barangay: brgyVal,
-        default_address: addrVal
-      })
-      .eq('id', state.currentUser.id);
+  let list = getUserSavedAddresses();
+  const existingIdx = list.findIndex(
+    a => String(a.label || '').toLowerCase() === labelVal.toLowerCase()
+      && String(a.barangay || '').toLowerCase() === brgyVal.toLowerCase()
+      && String(a.address || '').toLowerCase() === addrVal.toLowerCase()
+  );
 
-    if (!error && state.currentProfile) {
-      state.currentProfile.full_name = nameVal;
-      state.currentProfile.phone = phoneVal;
-      state.currentProfile.default_barangay = brgyVal;
-      state.currentProfile.default_address = addrVal;
-    }
+  if (existingIdx >= 0) {
+    list[existingIdx] = {
+      ...list[existingIdx],
+      recipient_name: nameVal,
+      phone: phoneVal,
+      barangay: brgyVal,
+      address: addrVal
+    };
+    selectedCheckoutAddressId = list[existingIdx].id;
+  } else {
+    const newId = `addr_${Date.now()}`;
+    list.push({
+      id: newId,
+      label: labelVal,
+      recipient_name: nameVal,
+      phone: phoneVal,
+      barangay: brgyVal,
+      address: addrVal,
+      is_default: list.length === 0
+    });
+    selectedCheckoutAddressId = newId;
   }
 
+  await persistUserAddresses(list);
+  renderCheckoutSavedAddressesPicker();
   refreshCheckoutAddressCard();
-  recalculateCartCheckoutTotals();
-  showToast('Delivery address updated!');
+  renderCartModal();
+  showToast(`${labelVal} address saved & selected!`);
 }
 
 async function fetchActiveVouchersForCartSellers() {
@@ -554,7 +660,6 @@ export function renderCartModal() {
 
   emptyBox?.classList.add('hidden');
   checkoutSec?.classList.remove('hidden');
-  syncCheckoutAddressFromProfile();
 
   const brgy = document.getElementById('checkout-barangay')?.value || '';
   const grouped = {};
@@ -751,6 +856,7 @@ Object.assign(window, {
   buyNowFromPdp,
   openCartModal,
   closeCartModal,
+  selectCheckoutSavedAddress,
   toggleCheckoutAddressEdit,
   saveCheckoutAddressToProfile,
   updateCartItemQty,
