@@ -109,11 +109,22 @@ export async function loadMarketplaceData() {
     return;
   }
   try {
-    const [{ data: prods }, { data: sellers }, { data: revs }] = await Promise.all([
+    const grid = document.getElementById('products-grid');
+    if (grid && !state.allProducts.length) {
+      grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1;">Loading products...</div>`;
+    }
+    const [
+      { data: prods, error: prodErr },
+      { data: sellers, error: sellErr },
+      { data: revs, error: revErr }
+    ] = await Promise.all([
       supabaseClient.from('products').select('*').order('created_at', { ascending: false }),
       supabaseClient.from('sellers').select('*').eq('status', 'approved'),
       supabaseClient.from('reviews').select('*').order('created_at', { ascending: false })
     ]);
+    if (prodErr) console.error('Products fetch error:', prodErr);
+    if (sellErr) console.error('Sellers fetch error:', sellErr);
+    if (revErr) console.error('Reviews fetch error:', revErr);
 
     state.allProducts = prods || [];
     state.allSellers = sellers || [];
@@ -144,29 +155,32 @@ export function renderVerifiedShops() {
   const list = document.getElementById('mall-shops-list');
   const dropdown = document.getElementById('shop-filter');
 
-  if (!state.allSellers.length) {
-    list.innerHTML = `<div style="font-size:0.82rem;color:var(--muted);padding:0.4rem;">No verified shops listed yet.</div>`;
-    return;
-  }
-
-  list.innerHTML = state.allSellers.map(s => {
+  if (list) {
+    if (!state.allSellers.length) {
+      list.innerHTML = `<div style="font-size:0.82rem;color:var(--muted);padding:0.4rem;">No verified shops listed yet.</div>`;
+    } else {
+      list.innerHTML = state.allSellers.map(s => {
     const count = state.allProducts.filter(p => p.seller_id === s.user_id).length;
     const isActive = state.selectedShopId === s.user_id;
     const logoHtml = s.shop_logo
       ? `<img src="${escapeHtml(s.shop_logo)}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:50%;display:block;" />`
       : escapeHtml((s.shop_name || 'S').charAt(0).toUpperCase());
 
-    return `
-      <div class="mall-shop-tile ${isActive ? 'active' : ''}" onclick="selectShopFilter('${escapeHtml(s.user_id)}')">
-        <div class="mall-shop-logo" style="overflow:hidden;">${logoHtml}</div>
-        <div class="mall-shop-name">${escapeHtml(s.shop_name)}</div>
-        <div class="mall-shop-meta">${count} item${count === 1 ? '' : 's'}</div>
-      </div>
-    `;
-  }).join('');
+        return `
+          <div class="mall-shop-tile ${isActive ? 'active' : ''}" onclick="selectShopFilter('${escapeHtml(s.user_id)}')">
+            <div class="mall-shop-logo" style="overflow:hidden;">${logoHtml}</div>
+            <div class="mall-shop-name">${escapeHtml(s.shop_name)}</div>
+            <div class="mall-shop-meta">${count} item${count === 1 ? '' : 's'}</div>
+          </div>
+        `;
+      }).join('');
+    }
+  }
 
-  dropdown.innerHTML = `<option value="all">All Verified Shops (${state.allSellers.length})</option>` +
-    state.allSellers.map(s => `<option value="${escapeHtml(s.user_id)}" ${state.selectedShopId === s.user_id ? 'selected' : ''}>${escapeHtml(s.shop_name)}</option>`).join('');
+  if (dropdown) {
+    dropdown.innerHTML = `<option value="all">All Verified Shops (${state.allSellers.length})</option>` +
+      state.allSellers.map(s => `<option value="${escapeHtml(s.user_id)}" ${state.selectedShopId === s.user_id ? 'selected' : ''}>${escapeHtml(s.shop_name)}</option>`).join('');
+  }
 }
 
 export function selectShopFilter(sellerUserId) {
@@ -200,12 +214,12 @@ export function updateShopSelectionUI() {
   if (state.selectedShopId === 'all') {
     banner.classList.add('hidden');
     hero.classList.remove('hidden');
-    clearTop.classList.add('hidden');
+    clearTop?.classList.add('hidden');
   } else {
     const shop = state.allSellers.find(s => s.user_id === state.selectedShopId);
     banner.classList.remove('hidden');
     hero.classList.add('hidden');
-    clearTop.classList.remove('hidden');
+    clearTop?.classList.remove('hidden');
     document.getElementById('selected-shop-title').textContent = shop?.shop_name || 'Seller Shop';
 
     const subEl = document.getElementById('selected-shop-sub');
