@@ -1008,6 +1008,7 @@
 
   /* Kapag na-unlock ng JS ang #mnav-seller o #mnav-admin (tinanggal ang .hidden), siguradong flex display ito */
   #mnav-seller:not(.hidden),
+  #mobile-nav-apply-seller-btn:not(.hidden),
   #mnav-admin:not(.hidden),
   #mnav-chat:not(.hidden) {
     display: flex !important;
