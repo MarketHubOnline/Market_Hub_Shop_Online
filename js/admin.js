@@ -1,5 +1,5 @@
 // =========================================================
-// ADMIN PANEL: SELLER APPROVALS, SUSPEND, TERMINATE & 10% COMMISSION
+// ADMIN PANEL: SELLER APPROVALS, CHAT SELLER, SUSPEND & 10% COMMISSION
 // =========================================================
 import { supabaseClient, COMMISSION_RATE, state } from './config.js';
 import { escapeHtml, formatPeso, showToast } from './utils.js';
@@ -58,6 +58,7 @@ export async function loadAdminDashboard() {
               ${isApproved
                 ? `<button class="secondary sm" style="border-color:#f59e0b;color:#b45309;" onclick="updateSellerApproval('${escapeHtml(s.id)}', '${escapeHtml(s.user_id)}', 'suspended')">⏸ Suspend</button>`
                 : ''}
+              <button class="secondary sm" data-seller-uid="${escapeHtml(s.user_id)}" data-shop-name="${escapeHtml(s.shop_name || 'Seller')}" onclick="openDirectChat(this.dataset.sellerUid, this.dataset.shopName, '', 'seller_admin')">💬 Chat Seller</button>
               <button class="danger-outline sm" style="background:#fef2f2;" data-encoded-shop="${encodeURIComponent(s.shop_name || '')}" onclick="terminateAndDeleteSeller('${escapeHtml(s.id)}', '${escapeHtml(s.user_id)}', decodeURIComponent(this.dataset.encodedShop))" title="Permanently delete shop, products, images & history">
                 🗑️ Terminate &amp; Delete
               </button>
