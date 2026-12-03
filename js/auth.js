@@ -212,6 +212,7 @@ export function updateAuthUI() {
   document.getElementById('mobile-nav-orders-btn')?.classList.toggle('hidden', !loggedIn);
   document.getElementById('nav-chat-btn')?.classList.toggle('hidden', !loggedIn);
   document.getElementById('mnav-chat')?.classList.toggle('hidden', !loggedIn);
+  document.getElementById('mnav-notif')?.classList.toggle('hidden', !loggedIn);
   document.getElementById('notif-wrapper')?.classList.toggle('hidden', !loggedIn);
 
   const userEmail = (state.currentUser?.email || '').toLowerCase();
