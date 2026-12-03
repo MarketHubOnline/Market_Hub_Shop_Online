@@ -9,6 +9,8 @@
   --primary-soft: #f0fdf4;
   --primary-tint: #dcfce7;
   --accent-amber: #f59e0b;
+  --cta-orange: #f97316;
+  --cta-orange-dark: #ea580c;
   --bg: #eef4f0;
   --card: #ffffff;
   --text: #111f17;
@@ -360,11 +362,11 @@ button.danger-outline:hover { background: #fef2f2; }
 button.success-btn { background: var(--green); color: #fff; }
 button.success-btn:hover { background: #047857; }
 button.shop-cta {
-  background: linear-gradient(135deg, #16a34a, #15803d);
+  background: linear-gradient(135deg, #f97316, #ea580c);
   color: #fff;
-  box-shadow: 0 2px 6px rgba(22, 163, 74, 0.24);
+  box-shadow: 0 3px 10px rgba(249, 115, 22, 0.28);
 }
-button.shop-cta:hover { background: linear-gradient(135deg, #15803d, #14532d); }
+button.shop-cta:hover { background: linear-gradient(135deg, #ea580c, #c2410c); }
 button.add-cart-outline {
   background: var(--primary-soft);
   color: var(--primary-dark);
