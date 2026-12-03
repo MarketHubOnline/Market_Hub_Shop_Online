@@ -63,29 +63,40 @@ export async function loadNotifications() {
 
 export function renderNotifications() {
   const unread = state.notifications.filter(n => !n.is_read).length;
-  const badge = document.getElementById('notif-badge');
-  if (badge) {
-    badge.textContent = unread;
-    badge.classList.toggle('hidden', unread === 0);
-  }
+  ['notif-badge', 'mobile-notif-badge', 'me-notif-badge'].forEach(id => {
+    const b = document.getElementById(id);
+    if (b) {
+      b.textContent = unread;
+      b.classList.toggle('hidden', unread === 0);
+    }
+  });
+
+  const htmlContent = !state.notifications.length
+    ? `<div style="padding:1rem;text-align:center;color:var(--muted);font-size:0.82rem;">No notifications yet.</div>`
+    : state.notifications.map(n => `
+        <div class="notif-item ${n.is_read ? '' : 'unread'}" onclick="markNotificationRead('${escapeHtml(n.id)}')">
+          <div class="notif-item-top">
+            <span class="notif-title">${escapeHtml(n.title)}</span>
+            <span class="notif-time">${new Date(n.created_at).toLocaleDateString()}</span>
+          </div>
+          <div class="notif-desc">${escapeHtml(n.message)}</div>
+        </div>
+      `).join('');
 
   const list = document.getElementById('notif-list');
-  if (!list) return;
+  if (list) list.innerHTML = htmlContent;
+  const mobileList = document.getElementById('mobile-notif-list');
+  if (mobileList) mobileList.innerHTML = htmlContent;
+}
 
-  if (!state.notifications.length) {
-    list.innerHTML = `<div style="padding:1rem;text-align:center;color:var(--muted);font-size:0.82rem;">No notifications yet.</div>`;
-    return;
-  }
+export function openMobileNotifModal() {
+  if (!state.currentUser) return openAuthModal('signin');
+  loadNotifications();
+  document.getElementById('mobile-notif-modal')?.classList.remove('hidden');
+}
 
-  list.innerHTML = state.notifications.map(n => `
-    <div class="notif-item ${n.is_read ? '' : 'unread'}" onclick="markNotificationRead('${escapeHtml(n.id)}')">
-      <div class="notif-item-top">
-        <span class="notif-title">${escapeHtml(n.title)}</span>
-        <span class="notif-time">${new Date(n.created_at).toLocaleDateString()}</span>
-      </div>
-      <div class="notif-desc">${escapeHtml(n.message)}</div>
-    </div>
-  `).join('');
+export function closeMobileNotifModal() {
+  document.getElementById('mobile-notif-modal')?.classList.add('hidden');
 }
 
 export function toggleNotifDropdown(e) {
@@ -684,6 +695,8 @@ export async function deleteActiveChatHistory() {
 
 Object.assign(window, {
   toggleNotifDropdown,
+  openMobileNotifModal,
+  closeMobileNotifModal,
   markNotificationRead,
   markAllNotificationsRead,
   clearAllNotifications,
