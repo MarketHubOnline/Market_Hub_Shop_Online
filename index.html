@@ -1038,6 +1038,9 @@
           </div>
         </div>
         <div class="me-header-actions">
+          <button type="button" class="me-icon-btn" onclick="openMobileNotifModal()" title="Notifications">
+            🔔<span id="me-notif-badge" class="me-count-badge hidden" style="top:-4px;right:-4px;">0</span>
+          </button>
           <button type="button" class="me-icon-btn" onclick="openAccountTab('profile')" title="Account Settings &amp; Profile">⚙️</button>
           <button type="button" class="me-icon-btn" onclick="openChatHub()" title="Messages">💬</button>
           <button type="button" class="me-icon-btn" onclick="signOut()" title="Log Out">🚪</button>
@@ -1628,6 +1631,24 @@
     </div>
   </div>
 
+
+  <!-- MODAL 8: MOBILE NOTIFICATIONS -->
+  <div id="mobile-notif-modal" class="modal-backdrop hidden" onclick="if(event.target===this) closeMobileNotifModal()">
+    <div class="modal" style="max-width:440px;padding:0;overflow:hidden;">
+      <div class="notif-header" style="padding:0.85rem 1rem;">
+        <h4 style="margin:0;">🔔 Notifications</h4>
+        <div style="display:flex;gap:0.35rem;align-items:center;">
+          <button type="button" class="secondary sm" onclick="markAllNotificationsRead()">Mark read</button>
+          <button type="button" class="danger-outline sm" onclick="clearAllNotifications()">Clear</button>
+          <button type="button" class="secondary sm" onclick="closeMobileNotifModal()">✕</button>
+        </div>
+      </div>
+      <div id="mobile-notif-list" class="notif-list" style="max-height:65vh;">
+        <div style="padding:1rem;text-align:center;color:var(--muted);font-size:0.82rem;">No notifications yet.</div>
+      </div>
+    </div>
+  </div>
+
   <!-- MOBILE BOTTOM NAV -->
   <nav id="mobile-bottom-nav" class="mobile-bottom-nav" aria-label="Mobile Navigation">
     <button type="button" id="mnav-home" class="active" onclick="clearShopFilter(); switchView('marketplace');">
@@ -1655,6 +1676,11 @@
       <span>💬</span>
       <span>Chat</span>
     </button>
+    <button type="button" id="mnav-notif" class="hidden" onclick="openMobileNotifModal()">
+      <span id="mobile-notif-badge" class="nav-badge hidden">0</span>
+      <span>🔔</span>
+      <span>Alerts</span>
+    </button>
     <button type="button" id="mnav-account" onclick="if (document.getElementById('user-pill')?.classList.contains('hidden')) { openAuthModal('signin'); } else { switchView('orders', 'hub'); }">
       <span>👤</span>
       <span>Me</span>
@@ -1664,7 +1690,7 @@
   <div id="toast-container" class="toast-container"></div>
 
 <!-- Modular ES6 Entry Point -->
-  <script type="module" src="js/chat.js?v=20261203_8"></script>
+  <script type="module" src="js/chat.js?v=20261203_2"></script>
   <script>
     if ('serviceWorker' in navigator) {
       let swRefreshing = false;
