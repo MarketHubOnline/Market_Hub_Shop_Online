@@ -6,6 +6,7 @@ import { showToast } from './utils.js';
 import { loadSellerDashboard } from './seller.js';
 import { loadAdminDashboard } from './admin.js';
 import { loadBuyerOrders, openAccountTab } from './orders.js';
+import { renderProducts } from './marketplace.js';
 
 export function initPwaHandlers() {
   window.addEventListener('beforeinstallprompt', (e) => {
@@ -54,6 +55,7 @@ export async function switchView(viewName, subTab = null) {
   window.scrollTo({ top: 0, behavior: 'smooth' });
 
   try {
+    if (viewName === 'marketplace' && state.allProducts?.length) renderProducts();
     if (viewName === 'seller') await loadSellerDashboard();
     if (viewName === 'admin') await loadAdminDashboard();
     if (viewName === 'orders') {
