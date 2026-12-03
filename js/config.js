@@ -13,9 +13,11 @@ export const COMMISSION_RATE = 0.10;
 export const CATEGORIES = [
   'All Categories',
   'Fresh Produce & Farm',
+  'Snacks & Pasalubong',
+  'Frozen Food & Meat',
+  'Groceries & Pantry',
   'Smartphones & Tablets',
   'Gadgets & Accessories',
-  'Groceries & Pantry',
   'Home & Living',
   'Fashion & Apparel',
   'Health & Beauty',
