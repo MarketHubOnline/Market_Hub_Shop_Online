@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>MarketHub — Fresh Local Market &amp; Gadgets</title>
 
-<!-- PWA & Mobile App Manifest + Theme --->
+<!-- PWA & Mobile App Manifest + Theme -->
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/svg+xml" href="icon.svg" />
   <meta name="theme-color" content="#16a34a" />
@@ -126,51 +126,14 @@
          ========================================================= -->
     <section id="view-marketplace">
       <div id="hero-showcase-banner" class="hero-showcase">
-        <div>
-          <div class="hero-pill">🌿 FARM-FRESH HARVESTS &amp; TECH DEALS</div>
-          <h1 class="hero-title">Fresh Local Produce &amp; Everyday Gadgets in One Green Marketplace</h1>
-          <p class="hero-sub">Shop crisp vegetables straight from local growers alongside trusted smartphones, accessories, and daily essentials with transparent barangay delivery rates.</p>
-          <div class="hero-actions">
-            <button class="hero-btn-light" onclick="quickTagCategory('Fresh Produce & Farm')">🥬 Shop Fresh Harvests</button>
+        <div style="max-width:560px;">
+          <div class="hero-pill">🌿 YOUR LOCAL MARKETPLACE</div>
+          <h1 class="hero-title">Fresh Produce &amp; Everyday Tech</h1>
+          <p class="hero-sub" style="margin:0 auto 1rem;">Delivered to your doorstep with transparent local delivery rates and Cash on Delivery.</p>
+          <div class="hero-actions" style="justify-content:center;">
+            <button class="hero-btn-light" onclick="quickTagCategory('Fresh Produce & Farm')">🥬 Shop Now</button>
             <button class="hero-btn-glass" onclick="quickTagCategory('Smartphones & Tablets')">📱 Browse Gadgets</button>
           </div>
-        </div>
-
-        <div class="hero-visual-grid">
-          <div class="hero-float-card" onclick="quickTagCategory('Fresh Produce & Farm')">
-            <div class="hero-float-icon">🥬🍅</div>
-            <div class="hero-float-title">Farm &amp; Produce</div>
-            <div class="hero-float-desc">Harvested fresh daily</div>
-          </div>
-          <div class="hero-float-card" onclick="quickTagCategory('Smartphones & Tablets')">
-            <div class="hero-float-icon">📱⚡</div>
-            <div class="hero-float-title">Phones &amp; Tablets</div>
-            <div class="hero-float-desc">Verified local sellers</div>
-          </div>
-          <div class="hero-float-card" onclick="quickTagCategory('Gadgets & Accessories')">
-            <div class="hero-float-icon">🎧⌚</div>
-            <div class="hero-float-title">Audio &amp; Gadgets</div>
-            <div class="hero-float-desc">Chargers, buds &amp; gear</div>
-          </div>
-          <div class="hero-float-card" onclick="quickTagFreeShip()">
-            <div class="hero-float-icon">🚚💚</div>
-            <div class="hero-float-title">Free Shipping Deals</div>
-            <div class="hero-float-desc">Zero delivery fee items</div>
-          </div>
-        </div>
-      </div>
-
-      <div id="mall-shops-section" class="mall-section">
-        <div class="mall-header">
-          <div class="mall-title">
-            <span>VERIFIED LOCAL SHOPS</span>
-            <span style="color:var(--border);">|</span>
-            <span style="font-size:0.78rem;color:var(--text-secondary);font-weight:600;">🌱 Direct Growers &amp; Trusted Gadget Stores</span>
-          </div>
-          <button id="clear-shop-top-btn" class="text-link-btn hidden" onclick="clearShopFilter()">View All Shops &gt;</button>
-        </div>
-        <div id="mall-shops-list" class="mall-shops-grid">
-          <div style="font-size:0.82rem;color:var(--muted);padding:0.5rem;">Loading verified shops...</div>
         </div>
       </div>
 
@@ -1594,7 +1557,7 @@
   <div id="toast-container" class="toast-container"></div>
 
 <!-- Modular ES6 Entry Point -->
-  <script type="module" src="js/chat.js?v=20261203_4"></script>
+  <script type="module" src="js/chat.js?v=20261203_5"></script>
   <script>
     if ('serviceWorker' in navigator) {
       let swRefreshing = false;
