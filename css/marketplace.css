@@ -1,6 +1,6 @@
 /* =========================================================
    HERO BANNER, SHOPS MALL STRIP, SIDEBAR, CARDS & PDP
-   ======================================================== */
+   ========================================================= */
 .hero-showcase {
   background-color: #e6f9ef;
   background-image: linear-gradient(90deg, rgba(236, 253, 245, 0.05) 0%, rgba(236, 253, 245, 0.84) 26%, rgba(236, 253, 245, 0.84) 74%, rgba(236, 253, 245, 0.05) 100%), url('../hero-banner.jpg');
@@ -1021,7 +1021,8 @@
   #mnav-seller:not(.hidden),
   #mobile-nav-apply-seller-btn:not(.hidden),
   #mnav-admin:not(.hidden),
-  #mnav-chat:not(.hidden) {
+  #mnav-chat:not(.hidden),
+  #mnav-notif:not(.hidden) {
     display: flex !important;
   }
 
