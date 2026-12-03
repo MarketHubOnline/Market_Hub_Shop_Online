@@ -9,15 +9,29 @@ export const supabaseClient = (window.supabase && SUPABASE_URL.startsWith('https
   : null;
 
 export const COMMISSION_RATE = 0.10;
+export const COMMISSION_EXEMPT_SELLER_IDS = [];
+
+export function getSellerCommissionRate(sellerId) {
+  if (!sellerId) return COMMISSION_RATE;
+  if (COMMISSION_EXEMPT_SELLER_IDS.includes(String(sellerId))) return 0;
+  const sellerRec =
+    (state.currentSellerRecord && String(state.currentSellerRecord.user_id) === String(sellerId)
+      ? state.currentSellerRecord
+      : null) ||
+    (state.allSellers || []).find(s => String(s.user_id) === String(sellerId)) ||
+    (state.adminSellers || []).find(s => String(s.user_id) === String(sellerId));
+  if (sellerRec?.is_commission_exempt === true) return 0;
+  return COMMISSION_RATE;
+}
 
 export const CATEGORIES = [
   'All Categories',
   'Fresh Produce & Farm',
   'Snacks & Pasalubong',
   'Frozen Food & Meat',
-  'Groceries & Pantry',
   'Smartphones & Tablets',
   'Gadgets & Accessories',
+  'Groceries & Pantry',
   'Home & Living',
   'Fashion & Apparel',
   'Health & Beauty',
