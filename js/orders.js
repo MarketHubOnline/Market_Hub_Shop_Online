@@ -2,7 +2,7 @@
 // ACCOUNT CENTER (MY PROFILE, MULTI-ADDRESSES, VOUCHERS, PURCHASES & RECEIPTS)
 // =========================================================
 import { supabaseClient, state } from './config.js';
-import { escapeHtml, formatPeso, getProductImages, uploadCompressedImageToBucket, showToast } from './utils.js';
+import { escapeHtml, formatPeso, getProductImages, uploadCompressedImageToBucket, adjustOrderStock, showToast } from './utils.js';
 import { loadMarketplaceData } from './marketplace.js';
 import { updateAuthUI } from './auth.js';
 
@@ -118,27 +118,8 @@ export async function restoreStockForOrder(order) {
   if (order.stock_restored === true) return;
 
   const items = Array.isArray(order.items) ? order.items : [];
-  for (const it of items) {
-    const qty = Math.max(0, Number(it.qty || 0));
-    if (!qty || !it.product_id) continue;
-
-    const prod = state.allProducts?.find(p => String(p.id) === String(it.product_id));
-    const currentStock = Number(prod?.stock ?? 0);
-    const currentSold = Number(prod?.sold_count ?? 0);
-
-    const nextStock = currentStock + qty;
-    const nextSold = Math.max(0, currentSold - qty);
-
-    await supabaseClient
-      .from('products')
-      .update({ stock: nextStock, sold_count: nextSold })
-      .eq('id', it.product_id);
-
-    if (prod) {
-      prod.stock = nextStock;
-      prod.sold_count = nextSold;
-    }
-  }
+  await adjustOrderStock(items, 1, state.allProducts);
+  order.stock_restored = true;
 
   await supabaseClient
     .from('orders')
@@ -722,7 +703,11 @@ export function renderBuyerOrders() {
               </div>
               <div style="display:flex;align-items:center;gap:0.5rem;">
                 <strong>${formatPeso(Number(it.price) * Number(it.qty))}</strong>
-                ${o.status === 'delivered' ? `<button class="secondary sm" onclick="openReviewModal('${escapeHtml(it.product_id)}', '${escapeHtml(o.id)}', '${escapeHtml(it.title)}')">⭐ Rate</button>` : ''}
+                ${o.status === 'delivered'
+                  ? (myReviews.some(r => String(r.order_id) === String(o.id) && String(r.product_id) === String(it.product_id))
+                    ? `<span class="badge status-delivered" style="font-size:0.68rem;">✓ Rated</span>`
+                    : `<button class="secondary sm" onclick="openReviewModal('${escapeHtml(it.product_id)}', '${escapeHtml(o.id)}', '${escapeHtml(it.title)}')">⭐ Rate</button>`)
+                  : ''}
               </div>
             </div>
           `).join('')}
@@ -843,6 +828,14 @@ export async function submitProductReview() {
   const orderId = document.getElementById('review-order-id').value;
   const comment = document.getElementById('review-comment').value.trim();
 
+  const alreadyRated = (state.allReviews || []).some(
+    r => r.buyer_id === state.currentUser.id && String(r.order_id) === String(orderId) && String(r.product_id) === String(productId)
+  );
+  if (alreadyRated) {
+    closeReviewModal();
+    return showToast('You have already rated this item for this order.', 'warning');
+  }
+
   const { error } = await supabaseClient.from('reviews').insert({
     product_id: productId,
     order_id: orderId,
@@ -856,6 +849,8 @@ export async function submitProductReview() {
   closeReviewModal();
   showToast('Thank you for your product review!');
   await loadMarketplaceData();
+  renderMeHubStats();
+  renderBuyerOrders();
 }
 
 let activeReceiptOrder = null;
