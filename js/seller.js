@@ -8,8 +8,11 @@ import {
   getProductImages,
   uploadCompressedImageToBucket,
   deleteImagesFromBucket,
+  parseProductVariantsFromDesc,
+  buildDescriptionWithVariants,
   showToast
 } from './utils.js';
+import { restoreStockForOrder } from './orders.js';
 import { openAuthModal, loadUserSession } from './auth.js';
 import { createNotification } from './chat.js';
 import { loadMarketplaceData } from './marketplace.js';
@@ -418,22 +421,7 @@ export async function updateSellerOrderStatus(orderId, newStatus) {
   }
 
   if (newStatus === 'cancelled' && prevStatus !== 'cancelled' && existingOrder) {
-    const items = Array.isArray(existingOrder.items) ? existingOrder.items : [];
-    for (const it of items) {
-      const qty = Math.max(0, Number(it.qty || 0));
-      if (!qty || !it.product_id) continue;
-      const prod = state.allProducts?.find(p => String(p.id) === String(it.product_id));
-      const nextStock = Number(prod?.stock ?? 0) + qty;
-      const nextSold = Math.max(0, Number(prod?.sold_count ?? 0) - qty);
-      await supabaseClient
-        .from('products')
-        .update({ stock: nextStock, sold_count: nextSold })
-        .eq('id', it.product_id);
-      if (prod) {
-        prod.stock = nextStock;
-        prod.sold_count = nextSold;
-      }
-    }
+    await restoreStockForOrder(existingOrder);
     await loadMarketplaceData();
   }
 
@@ -660,13 +648,23 @@ export function renderSellerIncomeAnalytics() {
   const prodCatalogMap = new Map();
   myProds.forEach(p => prodCatalogMap.set(String(p.id), p));
 
+  const getProdReviewStats = (prodId) => {
+    const revs = (state.allReviews || []).filter(r => String(r.product_id) === String(prodId));
+    const ratingCount = revs.length;
+    const ratingAvg = ratingCount
+      ? revs.reduce((sum, r) => sum + Number(r.rating || 5), 0) / ratingCount
+      : 0;
+    return { ratingAvg, ratingCount };
+  };
+
   const productPerfMap = new Map();
   myProds.forEach(p => {
+    const revStats = getProdReviewStats(p.id);
     productPerfMap.set(String(p.id), {
       id: String(p.id),
       title: p.title || 'Unnamed Product',
-      ratingAvg: Number(p.rating_avg || 0),
-      ratingCount: Number(p.rating_count || 0),
+      ratingAvg: revStats.ratingAvg,
+      ratingCount: revStats.ratingCount,
       unitsSold: 0,
       productSales: 0,
       totalCapital: 0,
@@ -729,11 +727,12 @@ export function renderSellerIncomeAnalytics() {
 
       const key = String(item.product_id || item.id || item.title);
       if (!productPerfMap.has(key)) {
+        const revStats = getProdReviewStats(key);
         productPerfMap.set(key, {
           id: key,
           title: item.title || 'Product',
-          ratingAvg: Number(catalogProd?.rating_avg || 0),
-          ratingCount: Number(catalogProd?.rating_count || 0),
+          ratingAvg: revStats.ratingAvg,
+          ratingCount: revStats.ratingCount,
           unitsSold: 0,
           productSales: 0,
           totalCapital: 0,
@@ -1024,48 +1023,7 @@ export function refreshPhotoSlotsUI() {
   });
 }
 
-const VARIANT_TAG_START = '[VARIANTS_JSON]';
-const VARIANT_TAG_END = '[/VARIANTS_JSON]';
-
-export function parseProductVariantsFromDesc(rawDesc = '') {
-  const text = String(rawDesc || '');
-  const sIdx = text.indexOf(VARIANT_TAG_START);
-  const eIdx = text.indexOf(VARIANT_TAG_END);
-  if (sIdx === -1 || eIdx === -1 || eIdx <= sIdx) {
-    return { cleanDesc: text.trim(), groupLabel: '', variants: [] };
-  }
-  const jsonPart = text.slice(sIdx + VARIANT_TAG_START.length, eIdx).trim();
-  const cleanDesc = (text.slice(0, sIdx) + text.slice(eIdx + VARIANT_TAG_END.length)).trim();
-  try {
-    const parsed = JSON.parse(jsonPart);
-    return {
-      cleanDesc,
-      groupLabel: String(parsed?.groupLabel || '').trim(),
-      variants: Array.isArray(parsed?.variants) ? parsed.variants : []
-    };
-  } catch (_) {
-    return { cleanDesc, groupLabel: '', variants: [] };
-  }
-}
-
-function buildDescriptionWithVariants(rawDesc = '', groupLabel = '', variants = []) {
-  const { cleanDesc } = parseProductVariantsFromDesc(rawDesc);
-  const validVariants = (variants || [])
-    .map(v => ({
-      name: String(v.name || '').trim(),
-      price: Number(v.price || 0),
-      cost_price: Number(v.cost_price || 0),
-      stock: Math.max(0, parseInt(v.stock, 10) || 0)
-    }))
-    .filter(v => v.name && v.price > 0);
-
-  if (!validVariants.length) return cleanDesc;
-  const payload = JSON.stringify({
-    groupLabel: String(groupLabel || 'Option').trim() || 'Option',
-    variants: validVariants
-  });
-  return `${cleanDesc ? cleanDesc + '\n\n' : ''}${VARIANT_TAG_START}${payload}${VARIANT_TAG_END}`;
-}
+export { parseProductVariantsFromDesc };
 
 export function renderVariantRowsUI(variants = [], groupLabel = '') {
   const groupEl = document.getElementById('prod-variant-group');
@@ -1191,7 +1149,7 @@ export function editSellerProduct(productId) {
   setVal('prod-stock', prod.stock ?? 0);
   setVal('prod-area', prod.delivery_area || '');
 
-  const isFree = prod.is_free_shipping === true || Number(prod.shipping_fee || 0) === 0;
+  const isFree = prod.is_free_shipping === true;
   setVal('prod-is-free-ship', isFree ? 'true' : 'false');
   setVal('prod-shipping-fee', isFree ? 0 : (prod.shipping_fee ?? 0));
   toggleProductShippingFeeInput();
@@ -1266,7 +1224,7 @@ export async function toggleProductFreeShipping(productId) {
   const prod = state.allProducts.find(p => String(p.id) === String(productId));
   if (!prod) return;
 
-  const currentlyFree = prod.is_free_shipping === true || Number(prod.shipping_fee || 0) === 0;
+  const currentlyFree = prod.is_free_shipping === true;
   const makeFree = !currentlyFree;
   const fallbackFee = Number(state.currentSellerRecord?.default_shipping_fee || 50);
   const newFee = makeFree ? 0 : (fallbackFee > 0 ? fallbackFee : 50);
@@ -1318,9 +1276,9 @@ export function renderSellerProductsTable() {
   let myProds = state.allProducts.filter(p => p.seller_id === state.currentUser?.id);
 
   if (shipFilter === 'free') {
-    myProds = myProds.filter(p => p.is_free_shipping === true || Number(p.shipping_fee || 0) === 0);
+    myProds = myProds.filter(p => p.is_free_shipping === true);
   } else if (shipFilter === 'paid') {
-    myProds = myProds.filter(p => p.is_free_shipping !== true && Number(p.shipping_fee || 0) > 0);
+    myProds = myProds.filter(p => p.is_free_shipping !== true);
   }
 
   if (searchTerm) {
@@ -1340,7 +1298,7 @@ export function renderSellerProductsTable() {
     const cost = Number(p.cost_price || 0);
     const comm = price * getSellerCommissionRate(state.currentUser?.id);
     const netProfit = price - cost - comm;
-    const isFree = p.is_free_shipping === true || Number(p.shipping_fee || 0) === 0;
+    const isFree = p.is_free_shipping === true;
     const stockVal = Number(p.stock ?? 0);
 
     return `
@@ -1355,7 +1313,7 @@ export function renderSellerProductsTable() {
         <td style="color:${netProfit >= 0 ? 'var(--primary-dark)' : 'var(--danger)'};font-weight:700;">${formatPeso(netProfit)}</td>
         <td>
           <button type="button" class="sm ${isFree ? 'success-btn' : 'secondary'}" onclick="toggleProductFreeShipping('${escapeHtml(p.id)}')" title="Click to switch between Free Shipping and With Shipping Fee">
-            ${isFree ? '🚚 Free Shipping' : `📦 With Fee (${formatPeso(p.shipping_fee)})`}
+            ${isFree ? '🚚 Free Shipping' : (Number(p.shipping_fee || 0) > 0 ? `📦 With Fee (${formatPeso(p.shipping_fee)})` : '📦 Barangay Rate')}
           </button>
         </td>
         <td>
