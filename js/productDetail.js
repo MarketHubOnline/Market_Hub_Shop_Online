@@ -157,15 +157,15 @@ export function openExpandedProduct(productId) {
   document.getElementById('pdp-price').textContent = formatPeso(prod.price);
   document.getElementById('pdp-sold-count').textContent = Number(prod.sold_count || 0);
 
-  const isFree = prod.is_free_shipping === true || Number(prod.shipping_fee || 0) === 0;
+  const isFree = prod.is_free_shipping === true;
   const shipFee = isFree ? 0 : Number(prod.shipping_fee || 0);
   const shipPill = document.getElementById('pdp-ship-pill');
-  shipPill.textContent = isFree ? 'Free Delivery' : `Shipping: ${formatPeso(shipFee)}`;
+  shipPill.textContent = isFree ? 'Free Delivery' : (shipFee > 0 ? `Shipping: ${formatPeso(shipFee)}` : 'Barangay Delivery Rate');
   shipPill.className = `badge ${isFree ? 'ship-free' : 'ship-paid'}`;
 
   document.getElementById('pdp-shipping-detail').textContent = isFree
     ? '₱0.00 (Free Standard Delivery)'
-    : `${formatPeso(shipFee)} Base Item Shipping`;
+    : (shipFee > 0 ? `${formatPeso(shipFee)} Base Item Shipping` : 'Standard Barangay Delivery Rate');
   document.getElementById('pdp-area-detail').textContent = `Coverage: ${prod.delivery_area || seller?.location || 'All Areas'}`;
 
   const brgyRates = Array.isArray(seller?.barangay_rates) ? seller.barangay_rates : [];
@@ -206,7 +206,7 @@ export function openExpandedProduct(productId) {
   document.getElementById('pdp-spec-category').textContent = prod.category || 'General';
   document.getElementById('pdp-spec-stock').textContent = `${stockNum} available`;
   document.getElementById('pdp-spec-area').textContent = prod.delivery_area || seller?.location || 'All Areas';
-  document.getElementById('pdp-spec-shipping').textContent = isFree ? 'Free Delivery' : formatPeso(shipFee);
+  document.getElementById('pdp-spec-shipping').textContent = isFree ? 'Free Delivery' : (shipFee > 0 ? formatPeso(shipFee) : 'Barangay Rate');
 
   const descEl = document.getElementById('pdp-description');
   descEl.style.whiteSpace = 'pre-line';
