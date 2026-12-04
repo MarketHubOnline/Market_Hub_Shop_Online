@@ -2,7 +2,7 @@
 // MULTI-SELLER CHECKOUT, VOUCHER (DISCOUNT + FREE SHIP), COD & QR PAYMENT
 // =========================================================
 import { supabaseClient, getSellerCommissionRate, state } from './config.js';
-import { escapeHtml, formatPeso, showToast } from './utils.js';
+import { escapeHtml, formatPeso, adjustOrderStock, showToast } from './utils.js';
 import { saveCartToStorage, closeCartModal, computeShippingForSellerGroup, toggleCheckoutAddressEdit, ensureShopReadyForBuyer } from './cart.js';
 import { loadMarketplaceData } from './marketplace.js';
 import { switchView } from './navigation.js';
@@ -183,14 +183,7 @@ export async function placeOrder() {
         activeVoucher.used_count = nextUsedCount;
       }
 
-      for (const it of items) {
-        const p = state.allProducts.find(x => String(x.id) === String(it.product_id));
-        if (p) {
-          const newStock = Math.max(0, Number(p.stock || 0) - Number(it.qty));
-          const newSold = Number(p.sold_count || 0) + Number(it.qty);
-          await supabaseClient.from('products').update({ stock: newStock, sold_count: newSold }).eq('id', p.id);
-        }
-      }
+      await adjustOrderStock(items, -1, state.allProducts);
 
       await createNotification(
         sellerId,
@@ -201,6 +194,12 @@ export async function placeOrder() {
 
     state.appliedCheckoutVoucher = null;
     state.cart = [];
+    const qrRefEl = document.getElementById('checkout-qr-ref');
+    if (qrRefEl) qrRefEl.value = '';
+    const voucherCodeEl = document.getElementById('checkout-voucher-code');
+    if (voucherCodeEl) voucherCodeEl.value = '';
+    const voucherMsgEl = document.getElementById('checkout-voucher-msg');
+    if (voucherMsgEl) voucherMsgEl.textContent = '';
     saveCartToStorage();
     closeCartModal();
     showToast('Order placed! You can track it in My Purchases.');
