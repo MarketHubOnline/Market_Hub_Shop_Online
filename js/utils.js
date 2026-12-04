@@ -118,3 +118,98 @@ export async function deleteImagesFromBucket(urls = []) {
     await supabaseClient.storage.from(STORAGE_BUCKET).remove(filePaths).catch(() => {});
   }
 }
+
+
+const VARIANT_TAG_START = '[VARIANTS_JSON]';
+const VARIANT_TAG_END = '[/VARIANTS_JSON]';
+
+export function parseProductVariantsFromDesc(rawDesc = '') {
+  const text = String(rawDesc || '');
+  const sIdx = text.indexOf(VARIANT_TAG_START);
+  const eIdx = text.indexOf(VARIANT_TAG_END);
+  if (sIdx === -1 || eIdx === -1 || eIdx <= sIdx) {
+    return { cleanDesc: text.trim(), groupLabel: '', variants: [] };
+  }
+  const jsonPart = text.slice(sIdx + VARIANT_TAG_START.length, eIdx).trim();
+  const cleanDesc = (text.slice(0, sIdx) + text.slice(eIdx + VARIANT_TAG_END.length)).trim();
+  try {
+    const parsed = JSON.parse(jsonPart);
+    return {
+      cleanDesc,
+      groupLabel: String(parsed?.groupLabel || '').trim(),
+      variants: Array.isArray(parsed?.variants) ? parsed.variants : []
+    };
+  } catch (_) {
+    return { cleanDesc, groupLabel: '', variants: [] };
+  }
+}
+
+export function buildDescriptionWithVariants(rawDesc = '', groupLabel = '', variants = []) {
+  const { cleanDesc } = parseProductVariantsFromDesc(rawDesc);
+  const validVariants = (variants || [])
+    .map(v => ({
+      name: String(v.name || '').trim(),
+      price: Number(v.price || 0),
+      cost_price: Number(v.cost_price || 0),
+      stock: Math.max(0, parseInt(v.stock, 10) || 0)
+    }))
+    .filter(v => v.name && v.price > 0);
+
+  if (!validVariants.length) return cleanDesc;
+  const payload = JSON.stringify({
+    groupLabel: String(groupLabel || 'Option').trim() || 'Option',
+    variants: validVariants
+  });
+  return `${cleanDesc ? cleanDesc + '\n\n' : ''}${VARIANT_TAG_START}${payload}${VARIANT_TAG_END}`;
+}
+
+export async function adjustOrderStock(orderItems = [], direction = -1, allProducts = []) {
+  if (!supabaseClient || !Array.isArray(orderItems) || !orderItems.length) return;
+
+  for (const it of orderItems) {
+    const qty = Math.max(0, Number(it.qty || 0));
+    if (!qty || !it.product_id) continue;
+
+    let prod = (allProducts || []).find(p => String(p.id) === String(it.product_id));
+    if (!prod) {
+      const { data } = await supabaseClient
+        .from('products')
+        .select('id, stock, sold_count, description')
+        .eq('id', it.product_id)
+        .maybeSingle();
+      if (data) prod = data;
+    }
+    if (!prod) continue;
+
+    const nextStock = Math.max(0, Number(prod.stock || 0) + (direction * qty));
+    const nextSold = Math.max(0, Number(prod.sold_count || 0) - (direction * qty));
+    let nextDesc = prod.description || '';
+
+    if (it.variant_name && nextDesc) {
+      const parsed = parseProductVariantsFromDesc(nextDesc);
+      if (parsed.variants.length) {
+        const targetName = String(it.variant_name).trim();
+        let changed = false;
+        const updatedVars = parsed.variants.map(v => {
+          if (String(v.name).trim() === targetName) {
+            changed = true;
+            return { ...v, stock: Math.max(0, Number(v.stock || 0) + (direction * qty)) };
+          }
+          return v;
+        });
+        if (changed) {
+          nextDesc = buildDescriptionWithVariants(parsed.cleanDesc, parsed.groupLabel, updatedVars);
+        }
+      }
+    }
+
+    prod.stock = nextStock;
+    prod.sold_count = nextSold;
+    prod.description = nextDesc;
+
+    await supabaseClient
+      .from('products')
+      .update({ stock: nextStock, sold_count: nextSold, description: nextDesc })
+      .eq('id', prod.id);
+  }
+}
