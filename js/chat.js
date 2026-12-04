@@ -260,7 +260,7 @@ export async function loadChatMessages() {
 
   if (state.activeChatPartnerId) {
     await markThreadMessagesRead(state.activeChatPartnerId, state.activeChatChannel);
-    renderActiveChatFeed();
+    renderActiveChatFeed(false);
   }
 }
 
@@ -476,10 +476,10 @@ export async function selectChatThread(partnerId, partnerName) {
 
   await markThreadMessagesRead(partnerId, state.activeChatChannel);
   renderChatThreads();
-  renderActiveChatFeed();
+  renderActiveChatFeed(true);
 }
 
-export function renderActiveChatFeed() {
+export function renderActiveChatFeed(forceScroll = true) {
   const feed = document.getElementById('chat-messages-feed');
   const toolbar = document.getElementById('chat-thread-toolbar');
   const activeNameEl = document.getElementById('chat-active-partner-label');
@@ -509,6 +509,9 @@ export function renderActiveChatFeed() {
     return;
   }
 
+  const wasNearBottom = (feed.scrollHeight - feed.scrollTop - feed.clientHeight) < 80;
+  const prevScrollTop = feed.scrollTop;
+
   feed.innerHTML = threadMsgs.map(m => {
     const isMine = m.sender_id === state.currentUser.id;
     const imgHtml = m.attachment_url
@@ -527,7 +530,11 @@ export function renderActiveChatFeed() {
     `;
   }).join('');
 
-  feed.scrollTop = feed.scrollHeight;
+  if (forceScroll || wasNearBottom) {
+    feed.scrollTop = feed.scrollHeight;
+  } else {
+    feed.scrollTop = prevScrollTop;
+  }
 }
 
 // =========================================================
@@ -633,6 +640,7 @@ export async function sendChatMessage(e) {
     if (input) input.value = '';
     clearChatAttachment();
     await loadChatMessages();
+    renderActiveChatFeed(true);
   } catch (err) {
     showToast(err.message || 'Failed to send message.', 'error');
   } finally {
