@@ -339,7 +339,7 @@ export function renderProducts() {
   let filtered = state.allProducts.filter(p => {
     if (!approvedSellerIds.has(p.seller_id)) return false;
 
-    const isFree = p.is_free_shipping === true || Number(p.shipping_fee || 0) === 0;
+    const isFree = p.is_free_shipping === true;
     const liveShopName = state.allSellers.find(s => s.user_id === p.seller_id)?.shop_name || p.shop_name || '';
     if (state.selectedCategory !== 'All Categories' && p.category !== state.selectedCategory) return false;
     if (state.selectedShopId !== 'all' && p.seller_id !== state.selectedShopId) return false;
@@ -375,7 +375,7 @@ export function renderProducts() {
     const imgs = getProductImages(p);
     const stockNum = Number(p.stock ?? 99);
     const outOfStock = stockNum <= 0;
-    const freeShip = p.is_free_shipping === true || Number(p.shipping_fee || 0) === 0;
+    const freeShip = p.is_free_shipping === true;
     const liveShopName = state.allSellers.find(s => s.user_id === p.seller_id)?.shop_name;
     const shopName = liveShopName || p.shop_name || 'Verified Shop';
 
@@ -392,7 +392,7 @@ export function renderProducts() {
         <div class="card-pure-body">
           <h3 class="card-pure-title">${escapeHtml(p.title)}</h3>
           <div class="card-pure-tags">
-            ${freeShip ? `<span class="mini-tag-green">Free Delivery</span>` : `<span class="mini-tag-outline">Ship ${formatPeso(p.shipping_fee)}</span>`}
+            ${freeShip ? `<span class="mini-tag-green">Free Delivery</span>` : `<span class="mini-tag-outline">${Number(p.shipping_fee || 0) > 0 ? `Ship ${formatPeso(p.shipping_fee)}` : 'Barangay Rate'}</span>`}
             <span class="mini-tag-outline">${escapeHtml(p.category || 'Local')}</span>
           </div>
           <div class="card-pure-footer">
