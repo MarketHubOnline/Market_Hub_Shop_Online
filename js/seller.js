@@ -312,14 +312,18 @@ export function renderSellerOrders() {
                 : '')}
           </div>
           <div style="display:flex;gap:0.4rem;align-items:center;">
-            <select onchange="updateSellerOrderStatus('${escapeHtml(o.id)}', this.value)" style="width:auto;padding:0.32rem 0.55rem;font-size:0.78rem;">
-              <option value="pending" ${o.status === 'pending' ? 'selected' : ''}>Pending</option>
-              <option value="confirmed" ${o.status === 'confirmed' ? 'selected' : ''}>Confirmed</option>
-              <option value="shipped" ${o.status === 'shipped' ? 'selected' : ''}>Shipped</option>
-              <option value="out_for_delivery" ${o.status === 'out_for_delivery' ? 'selected' : ''}>Out for Delivery</option>
-              <option value="delivered" ${o.status === 'delivered' ? 'selected' : ''}>Delivered</option>
-              <option value="cancelled" ${o.status === 'cancelled' ? 'selected' : ''}>Cancelled</option>
-            </select>
+            ${['delivered', 'cancelled'].includes(o.status)
+              ? `<span class="badge status-${escapeHtml(o.status)}" style="padding:0.35rem 0.65rem;">🔒 ${o.status === 'delivered' ? 'Delivered (Final)' : 'Cancelled (Final)'}</span>`
+              : `<select onchange="updateSellerOrderStatus('${escapeHtml(o.id)}', this.value)" style="width:auto;padding:0.32rem 0.55rem;font-size:0.78rem;">
+                  <option value="pending" ${o.status === 'pending' ? 'selected' : ''}>Pending</option>
+                  <option value="confirmed" ${o.status === 'confirmed' ? 'selected' : ''}>Confirmed</option>
+                  <option value="shipped" ${o.status === 'shipped' ? 'selected' : ''}>Shipped</option>
+                  <option value="out_for_delivery" ${o.status === 'out_for_delivery' ? 'selected' : ''}>Out for Delivery</option>
+                  <option value="delivered" ${o.status === 'delivered' ? 'selected' : ''}>Delivered</option>
+                  ${!(o.delivery_mode === 'platform_rider' && ['picked_up', 'delivered'].includes(o.pickup_status))
+                    ? `<option value="cancelled" ${o.status === 'cancelled' ? 'selected' : ''}>Cancelled</option>`
+                    : ''}
+                </select>`}
           </div>
         </div>
       </div>
@@ -416,6 +420,22 @@ export async function updateSellerOrderStatus(orderId, newStatus) {
   const existingOrder = state.sellerOrders.find(o => String(o.id) === String(orderId));
   const prevStatus = existingOrder?.status;
 
+  if (prevStatus === 'delivered' || prevStatus === 'cancelled') {
+    showToast(`Order is already ${prevStatus} and locked. It cannot be changed.`, 'error');
+    renderSellerOrders();
+    return;
+  }
+
+  if (
+    existingOrder?.delivery_mode === 'platform_rider' &&
+    ['picked_up', 'delivered'].includes(existingOrder?.pickup_status) &&
+    newStatus === 'cancelled'
+  ) {
+    showToast('Cannot cancel an order already picked up by a MarketHub Rider.', 'error');
+    renderSellerOrders();
+    return;
+  }
+
   const updates = { status: newStatus };
   if (newStatus === 'delivered') updates.payment_status = 'paid';
   const { error } = await supabaseClient.from('orders').update(updates).eq('id', orderId);
@@ -440,6 +460,12 @@ export async function updateSellerOrderStatus(orderId, newStatus) {
         existingOrder.buyer_id,
         'Order Delivered — Rate Your Item',
         `Your order #${orderCode} has been delivered! Tap My Purchases -> To Rate to leave a review.`
+      );
+    } else if (newStatus === 'cancelled') {
+      await createNotification(
+        existingOrder.buyer_id,
+        'Order Cancelled by Seller',
+        `Your order #${orderCode} from ${existingOrder.shop_name || 'the seller'} was marked as Cancelled.`
       );
     }
   }
