@@ -681,8 +681,12 @@ export function renderBuyerOrders() {
         </div>
 
         ${o.status === 'out_for_delivery'
-          ? `<div style="background:#fff7ed;border:1px solid #fdba74;color:#c2410c;padding:0.55rem 0.85rem;border-radius:8px;font-size:0.82rem;font-weight:700;margin:0.65rem 0;">🛵 Parcel Out for Delivery — Your rider is on the way with your order!</div>`
-          : ''}
+          ? `<div style="background:#fff7ed;border:1px solid #fdba74;color:#c2410c;padding:0.55rem 0.85rem;border-radius:8px;font-size:0.82rem;font-weight:700;margin:0.65rem 0;">🛵 Parcel Out for Delivery — ${o.rider_name ? `Rider: ${escapeHtml(o.rider_name)}${o.rider_phone ? ` (${escapeHtml(o.rider_phone)})` : ''} is on the way!` : 'Your rider is on the way with your order!'}</div>`
+          : (o.delivery_mode === 'platform_rider' && !['delivered', 'cancelled'].includes(o.status)
+            ? `<div style="background:#f0fdf4;border:1px solid #86efac;color:#166534;padding:0.45rem 0.75rem;border-radius:8px;font-size:0.78rem;font-weight:600;margin:0.55rem 0;">${o.rider_name ? `🛵 Assigned MarketHub Rider: <strong>${escapeHtml(o.rider_name)}</strong>${o.rider_phone ? ` (${escapeHtml(o.rider_phone)})` : ''}` : '⏳ Seller requested a MarketHub Rider for parcel pickup.'}</div>`
+            : (o.rider_name && !['delivered', 'cancelled'].includes(o.status)
+              ? `<div style="background:#f8fafc;border:1px solid var(--border);color:var(--text-secondary);padding:0.45rem 0.75rem;border-radius:8px;font-size:0.78rem;font-weight:600;margin:0.55rem 0;">🛵 Seller Rider: <strong>${escapeHtml(o.rider_name)}</strong>${o.rider_phone ? ` (${escapeHtml(o.rider_phone)})` : ''}</div>`
+              : ''))}
         ${isCancelled
           ? `<div class="cancelled-banner">This order was cancelled.</div>`
           : `<div class="order-stepper">
@@ -718,6 +722,7 @@ export function renderBuyerOrders() {
             📍 Deliver to: <strong>${escapeHtml(o.delivery_address || '')}</strong>
           </div>
           <div style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center;">
+            ${o.proof_of_delivery_url ? `<button class="secondary sm" onclick="openQrZoom('Proof of Delivery', '${escapeHtml(o.proof_of_delivery_url)}')">📸 Proof of Delivery</button>` : ''}
             <button class="secondary sm" onclick="openReceiptModal('${escapeHtml(o.id)}', 'buyer')">🧾 View Receipt</button>
             <button class="secondary sm" onclick="openDirectChat('${escapeHtml(o.seller_id)}', '${escapeHtml(o.shop_name || 'Seller')}')">💬 Chat Seller</button>
             ${o.status === 'pending' ? `<button class="danger-outline sm" onclick="cancelBuyerOrder('${escapeHtml(o.id)}')">Cancel Order</button>` : ''}
