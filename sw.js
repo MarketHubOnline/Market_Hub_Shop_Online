@@ -1,4 +1,4 @@
-const CACHE_NAME = 'markethub-v4-20261204_01';
+const CACHE_NAME = 'markethub-v5-20261205_01';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
@@ -28,7 +28,7 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
 
   // Huwag i-cache ang manifest o sw.js nang matagal; laging kunin ang bago kung online
-  if (url.pathname.endsWith('/sw.js') || url.pathname.endsWith('/sw_2.js') || url.pathname.endsWith('/manifest.json')) {
+  if (url.pathname.endsWith('/sw.js') || url.pathname.endsWith('/sw_2.js') || url.pathname.endsWith('/manifest.json') || url.pathname.endsWith('/rider-manifest.json')) {
     event.respondWith(
       fetch(event.request, { cache: 'no-store' }).catch(() => caches.match(event.request))
     );
