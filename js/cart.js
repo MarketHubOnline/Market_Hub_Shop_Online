@@ -13,7 +13,6 @@ import {
 } from './orders.js';
 
 let cartActiveVouchers = [];
-let appliedVoucherObj = null;
 let selectedCheckoutAddressId = null;
 
 function getCartStorageKey() {
@@ -477,6 +476,79 @@ function formatVoucherBadgeLabel(v) {
   return `💵 ${formatPeso(v.discount_value)} OFF`;
 }
 
+function getVoucherSlot(v) {
+  return v?.discount_type === 'free_shipping' ? 'free_shipping' : 'discount';
+}
+
+function getAppliedVoucherMap() {
+  if (!state.appliedCheckoutVouchers || typeof state.appliedCheckoutVouchers !== 'object') {
+    state.appliedCheckoutVouchers = {};
+  }
+  return state.appliedCheckoutVouchers;
+}
+
+function isVoucherApplied(v) {
+  if (!v) return false;
+  const map = getAppliedVoucherMap();
+  const slot = getVoucherSlot(v);
+  const current = map[v.seller_id]?.[slot];
+  return Boolean(current && String(current.id) === String(v.id));
+}
+
+function computeShopVoucherSavings(sid, shopSub, shopShip) {
+  const map = getAppliedVoucherMap();
+  const entry = map[sid];
+  if (!entry) return { itemDiscount: 0, shipDiscount: 0, appliedCodes: [] };
+
+  let itemDiscount = 0;
+  let shipDiscount = 0;
+  const appliedCodes = [];
+
+  if (entry.discount) {
+    const dv = entry.discount;
+    if (shopSub >= Number(dv.min_spend || 0) && shopSub > 0) {
+      if (dv.discount_type === 'percent') {
+        itemDiscount = Math.min(shopSub, Number((shopSub * (Number(dv.discount_value || 0) / 100)).toFixed(2)));
+      } else {
+        itemDiscount = Math.min(shopSub, Number(dv.discount_value || 0));
+      }
+      appliedCodes.push(dv.code);
+    } else {
+      entry.discount = null;
+    }
+  }
+
+  if (entry.free_shipping) {
+    const fv = entry.free_shipping;
+    if (shopSub >= Number(fv.min_spend || 0) && shopSub > 0) {
+      const cap = Number(fv.discount_value || 0);
+      shipDiscount = cap > 0 ? Math.min(shopShip, cap) : shopShip;
+      appliedCodes.push(fv.code);
+    } else {
+      entry.free_shipping = null;
+    }
+  }
+
+  return { itemDiscount, shipDiscount, appliedCodes };
+}
+
+function refreshAppliedVouchersMsg() {
+  const msgEl = document.getElementById('checkout-voucher-msg');
+  if (!msgEl) return;
+  const map = getAppliedVoucherMap();
+  const codes = [];
+  Object.values(map).forEach(entry => {
+    if (entry?.discount?.code) codes.push(entry.discount.code);
+    if (entry?.free_shipping?.code) codes.push(`🚚 ${entry.free_shipping.code}`);
+  });
+  if (codes.length) {
+    msgEl.style.color = '#15803d';
+    msgEl.textContent = `✓ Applied (${codes.length}): ${codes.join(' • ')}`;
+  } else {
+    msgEl.textContent = '';
+  }
+}
+
 export function renderAutoDetectedVouchers() {
   const box = document.getElementById('auto-detected-vouchers-box');
   if (!box) return;
@@ -492,7 +564,7 @@ export function renderAutoDetectedVouchers() {
     const shopSub = sellerSubtotals[v.seller_id] || 0;
     const minSpend = Number(v.min_spend || 0);
     const isEligible = shopSub >= minSpend;
-    const isApplied = appliedVoucherObj && String(appliedVoucherObj.id) === String(v.id);
+    const isApplied = isVoucherApplied(v);
     const shopName = state.allSellers.find(s => s.user_id === v.seller_id)?.shop_name || v.shop_name || 'Shop';
     const discLabel = formatVoucherBadgeLabel(v);
     const missingAmt = Math.max(0, minSpend - shopSub);
@@ -558,42 +630,29 @@ export function selectAutoVoucher(voucherId) {
     return showToast(`Minimum spend of ${formatPeso(v.min_spend)} required for this shop.`, 'warning');
   }
 
-  if (appliedVoucherObj && String(appliedVoucherObj.id) === String(v.id)) {
-    appliedVoucherObj = null;
-    state.appliedCheckoutVoucher = null;
-    const codeInput = document.getElementById('checkout-voucher-code');
-    if (codeInput) codeInput.value = '';
-    const msgEl = document.getElementById('checkout-voucher-msg');
-    if (msgEl) msgEl.textContent = '';
-    showToast('Voucher removed.');
+  const map = getAppliedVoucherMap();
+  const slot = getVoucherSlot(v);
+  if (!map[v.seller_id]) map[v.seller_id] = { discount: null, free_shipping: null };
+
+  if (map[v.seller_id][slot] && String(map[v.seller_id][slot].id) === String(v.id)) {
+    map[v.seller_id][slot] = null;
+    showToast(`Voucher "${v.code}" removed.`);
   } else {
-    appliedVoucherObj = v;
-    state.appliedCheckoutVoucher = v;
-    const codeInput = document.getElementById('checkout-voucher-code');
-    if (codeInput) codeInput.value = v.code;
-    const msgEl = document.getElementById('checkout-voucher-msg');
-    if (msgEl) {
-      msgEl.style.color = '#15803d';
-      msgEl.textContent = v.discount_type === 'free_shipping'
-        ? `🚚 Free Shipping Voucher "${v.code}" applied!`
-        : `✓ Discount Voucher "${v.code}" applied!`;
-    }
-    showToast(`Voucher "${v.code}" applied!`);
+    map[v.seller_id][slot] = v;
+    showToast(`Voucher "${v.code}" applied for this shop!`);
   }
 
-  renderAutoDetectedVouchers();
-  recalculateCartCheckoutTotals();
+  refreshAppliedVouchersMsg();
+  renderCartModal();
 }
 
 export async function applyCheckoutVoucher() {
   const rawCode = (document.getElementById('checkout-voucher-code')?.value || '').trim().toUpperCase();
   const msgEl = document.getElementById('checkout-voucher-msg');
   if (!rawCode) {
-    appliedVoucherObj = null;
-    state.appliedCheckoutVoucher = null;
+    state.appliedCheckoutVouchers = {};
     if (msgEl) msgEl.textContent = '';
-    renderAutoDetectedVouchers();
-    recalculateCartCheckoutTotals();
+    renderCartModal();
     return;
   }
 
@@ -613,8 +672,6 @@ export async function applyCheckoutVoucher() {
   const isExhausted = found && Number(found.used_count || 0) >= Number(found.usage_limit || 999999);
 
   if (!found || found.is_active === false || isExpired || isExhausted) {
-    appliedVoucherObj = null;
-    state.appliedCheckoutVoucher = null;
     if (msgEl) {
       msgEl.style.color = 'var(--danger)';
       msgEl.textContent = isExpired
@@ -623,8 +680,6 @@ export async function applyCheckoutVoucher() {
           ? 'This voucher has reached its usage limit.'
           : 'Invalid or inactive voucher code.';
     }
-    renderAutoDetectedVouchers();
-    recalculateCartCheckoutTotals();
     return;
   }
 
@@ -646,16 +701,13 @@ export async function applyCheckoutVoucher() {
     return;
   }
 
-  appliedVoucherObj = found;
-  state.appliedCheckoutVoucher = found;
-  if (msgEl) {
-    msgEl.style.color = '#15803d';
-    msgEl.textContent = found.discount_type === 'free_shipping'
-      ? `🚚 Free Shipping Voucher "${found.code}" applied!`
-      : `✓ Discount Voucher "${found.code}" applied!`;
-  }
-  renderAutoDetectedVouchers();
-  recalculateCartCheckoutTotals();
+  const map = getAppliedVoucherMap();
+  const slot = getVoucherSlot(found);
+  if (!map[found.seller_id]) map[found.seller_id] = { discount: null, free_shipping: null };
+  map[found.seller_id][slot] = found;
+
+  refreshAppliedVouchersMsg();
+  renderCartModal();
   showToast(`Voucher "${found.code}" applied!`);
 }
 
@@ -665,8 +717,8 @@ export function renderCartModal() {
   const emptyBox = document.getElementById('cart-empty-box');
 
   if (!state.cart.length) {
-    appliedVoucherObj = null;
     state.appliedCheckoutVoucher = null;
+    state.appliedCheckoutVouchers = {};
     emptyBox?.classList.remove('hidden');
     checkoutSec?.classList.add('hidden');
     if (container) container.innerHTML = '';
@@ -687,7 +739,9 @@ export function renderCartModal() {
     const shopName = seller?.shop_name || items[0]?.shop_name || 'Verified Shop';
     const shopShipFee = computeShippingForSellerGroup(sid, items, brgy);
     const shopItemsSub = items.reduce((s, i) => s + Number(i.price) * Number(i.qty), 0);
-    const shopOrderTotal = shopItemsSub + shopShipFee;
+    const { itemDiscount, shipDiscount, appliedCodes } = computeShopVoucherSavings(sid, shopItemsSub, shopShipFee);
+    const netShopShip = Math.max(0, shopShipFee - shipDiscount);
+    const shopOrderTotal = Math.max(0, shopItemsSub - itemDiscount) + netShopShip;
     const totalShopQty = items.reduce((s, i) => s + Number(i.qty), 0);
 
     const rowsHtml = items.map(it => {
@@ -743,9 +797,16 @@ export function renderCartModal() {
               <span style="color:var(--primary-dark);font-weight:700;">🚚 Standard Local Delivery</span>
               <div style="font-size:0.7rem;color:var(--muted);">${brgy ? `To ${escapeHtml(brgy)}` : 'Barangay / Item rate'}</div>
             </div>
-            <strong style="color:var(--text);">${shopShipFee === 0 ? '₱0.00 (FREE)' : formatPeso(shopShipFee)}</strong>
+            <strong style="color:var(--text);">${netShopShip === 0 ? '₱0.00 (FREE)' : formatPeso(netShopShip)}</strong>
           </div>
         </div>
+
+        ${appliedCodes.length ? `
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:0.45rem 0;border-bottom:1px dashed var(--border);font-size:0.76rem;color:var(--primary-dark);">
+            <span>🎟️ Shop Voucher (${escapeHtml(appliedCodes.join(', '))})</span>
+            <strong>-${formatPeso(itemDiscount + shipDiscount)}</strong>
+          </div>
+        ` : ''}
 
         <!-- Shop Order Total -->
         <div style="display:flex;justify-content:flex-end;align-items:center;gap:0.65rem;padding-top:0.65rem;font-size:0.84rem;">
@@ -802,40 +863,27 @@ export function recalculateCartCheckoutTotals() {
     grouped[item.seller_id].push(item);
   });
 
-  const sellerShippingMap = {};
   let shippingTotal = 0;
-  Object.entries(grouped).forEach(([sid, items]) => {
-    const fee = computeShippingForSellerGroup(sid, items, brgy);
-    sellerShippingMap[sid] = fee;
-    shippingTotal += fee;
-  });
-
   let itemDiscountTotal = 0;
   let shippingDiscountTotal = 0;
-  const sellerSubtotals = getSellerSubtotalsMap();
 
-  if (appliedVoucherObj) {
-    const targetSid = appliedVoucherObj.seller_id;
-    const targetShopSub = sellerSubtotals[targetSid] || 0;
-    const targetShopShip = sellerShippingMap[targetSid] || 0;
+  Object.entries(grouped).forEach(([sid, items]) => {
+    const shopSub = items.reduce((s, i) => s + Number(i.price) * Number(i.qty), 0);
+    const fee = computeShippingForSellerGroup(sid, items, brgy);
+    shippingTotal += fee;
 
-    if (targetShopSub >= Number(appliedVoucherObj.min_spend || 0) && targetShopSub > 0) {
-      if (appliedVoucherObj.discount_type === 'free_shipping') {
-        const cap = Number(appliedVoucherObj.discount_value || 0);
-        shippingDiscountTotal = cap > 0 ? Math.min(targetShopShip, cap) : targetShopShip;
-      } else if (appliedVoucherObj.discount_type === 'percent') {
-        itemDiscountTotal = Math.min(targetShopSub, targetShopSub * (Number(appliedVoucherObj.discount_value || 0) / 100));
-      } else {
-        itemDiscountTotal = Math.min(targetShopSub, Number(appliedVoucherObj.discount_value || 0));
-      }
-    } else {
-      appliedVoucherObj = null;
-      state.appliedCheckoutVoucher = null;
-      const msgEl = document.getElementById('checkout-voucher-msg');
-      if (msgEl) msgEl.textContent = '';
-      renderAutoDetectedVouchers();
-    }
-  }
+    const { itemDiscount, shipDiscount } = computeShopVoucherSavings(sid, shopSub, fee);
+    itemDiscountTotal += itemDiscount;
+    shippingDiscountTotal += shipDiscount;
+  });
+
+  // Clean up any vouchers for sellers no longer in cart
+  const map = getAppliedVoucherMap();
+  Object.keys(map).forEach(sid => {
+    if (!grouped[sid]) delete map[sid];
+  });
+
+  refreshAppliedVouchersMsg();
 
   const netShipping = Math.max(0, shippingTotal - shippingDiscountTotal);
   const totalSaved = itemDiscountTotal + shippingDiscountTotal;
