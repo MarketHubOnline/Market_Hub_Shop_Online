@@ -274,6 +274,30 @@ export function renderSellerOrders() {
           ${items.map(i => `<div>• ${escapeHtml(i.title)} × <strong>${i.qty}</strong> — ${formatPeso(Number(i.price) * Number(i.qty))}</div>`).join('')}
         </div>
 
+        <div style="margin:0.5rem 0;padding:0.5rem 0.7rem;background:${o.delivery_mode === 'platform_rider' ? '#f0fdf4' : '#f8fafc'};border:1px solid ${o.delivery_mode === 'platform_rider' ? '#86efac' : 'var(--border)'};border-radius:6px;font-size:0.78rem;display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;">
+          <div>
+            ${o.delivery_mode === 'platform_rider'
+              ? (o.rider_id
+                ? `🛵 <strong>MarketHub Rider:</strong> ${escapeHtml(o.rider_name || 'Assigned Rider')} ${o.rider_phone ? `(${escapeHtml(o.rider_phone)})` : ''} <span class="badge status-${o.pickup_status === 'delivered' ? 'delivered' : 'confirmed'}" style="margin-left:0.3rem;">${escapeHtml(String(o.pickup_status || 'assigned').replace(/_/g, ' '))}</span>`
+                : `⏳ <strong>Waiting for MarketHub Pickup Rider</strong> <span style="color:var(--muted);">(Visible in Rider App)</span>`)
+              : (o.rider_name
+                ? `🏠 <strong>Own Rider:</strong> ${escapeHtml(o.rider_name)} ${o.rider_phone ? `(${escapeHtml(o.rider_phone)})` : ''}`
+                : `🏠 <strong>Delivery Mode:</strong> Own Rider / Self-Deliver`)}
+          </div>
+          ${!['delivered', 'cancelled'].includes(o.status) ? `
+            <div style="display:flex;gap:0.35rem;flex-wrap:wrap;">
+              ${o.delivery_mode === 'platform_rider'
+                ? (!o.rider_id
+                  ? `<button type="button" class="secondary sm" onclick="cancelPlatformPickupRequest('${escapeHtml(o.id)}')">Switch to Own Rider</button>`
+                  : '')
+                : `<button type="button" class="shop-cta sm" onclick="requestPlatformPickupRider('${escapeHtml(o.id)}')">🛵 Request Pickup Rider</button>
+                   <button type="button" class="secondary sm" onclick="assignOwnRiderForOrder('${escapeHtml(o.id)}')">✏️ Set Own Rider</button>`}
+            </div>
+          ` : (o.proof_of_delivery_url
+            ? `<button type="button" class="secondary sm" onclick="openQrZoom('Proof of Delivery', '${escapeHtml(o.proof_of_delivery_url)}')">📸 Proof of Delivery</button>`
+            : '')}
+        </div>
+
         <div class="row-between" style="margin-top:0.6rem;">
           <div style="display:flex;gap:0.4rem;flex-wrap:wrap;">
             ${o.payment_method === 'QR' && o.payment_status !== 'verified'
@@ -1503,7 +1527,79 @@ export function shareSellerShopLink() {
   }
 }
 
+
+export async function requestPlatformPickupRider(orderId) {
+  if (!supabaseClient || !state.currentUser) return;
+  const order = state.sellerOrders.find(o => String(o.id) === String(orderId));
+  if (!order) return;
+
+  const nextStatus = order.status === 'pending' ? 'confirmed' : order.status;
+  const { error } = await supabaseClient
+    .from('orders')
+    .update({
+      delivery_mode: 'platform_rider',
+      pickup_status: 'waiting_pickup',
+      rider_id: null,
+      rider_name: null,
+      rider_phone: null,
+      status: nextStatus
+    })
+    .eq('id', orderId)
+    .eq('seller_id', state.currentUser.id);
+
+  if (error) return showToast(error.message || 'Failed to request pickup rider.', 'error');
+  showToast('Pickup request sent to MarketHub Riders!');
+  await loadSellerDashboard();
+}
+
+export async function cancelPlatformPickupRequest(orderId) {
+  if (!supabaseClient || !state.currentUser) return;
+  const { error } = await supabaseClient
+    .from('orders')
+    .update({
+      delivery_mode: 'own_rider',
+      pickup_status: 'none',
+      rider_id: null,
+      rider_name: null,
+      rider_phone: null
+    })
+    .eq('id', orderId)
+    .eq('seller_id', state.currentUser.id);
+
+  if (error) return showToast(error.message || 'Failed to switch to own rider.', 'error');
+  showToast('Switched to Own Rider / Self-Deliver.');
+  await loadSellerDashboard();
+}
+
+export async function assignOwnRiderForOrder(orderId) {
+  if (!supabaseClient || !state.currentUser) return;
+  const order = state.sellerOrders.find(o => String(o.id) === String(orderId));
+  const riderName = window.prompt('Enter your Own Rider Name (e.g. Kuya Juan):', order?.rider_name || '');
+  if (riderName === null) return;
+  const riderPhone = window.prompt('Enter Rider Mobile Number (optional):', order?.rider_phone || '');
+  if (riderPhone === null) return;
+
+  const { error } = await supabaseClient
+    .from('orders')
+    .update({
+      delivery_mode: 'own_rider',
+      pickup_status: 'none',
+      rider_id: null,
+      rider_name: riderName.trim() || null,
+      rider_phone: riderPhone.trim() || null
+    })
+    .eq('id', orderId)
+    .eq('seller_id', state.currentUser.id);
+
+  if (error) return showToast(error.message || 'Failed to save own rider.', 'error');
+  showToast('Own rider details saved!');
+  await loadSellerDashboard();
+}
+
 Object.assign(window, {
+  requestPlatformPickupRider,
+  cancelPlatformPickupRequest,
+  assignOwnRiderForOrder,
   shareSellerShopLink,
   openSellerApplyModal,
   closeSellerApplyModal,
