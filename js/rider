@@ -68,14 +68,53 @@ export async function riderSignInWithGoogle() {
   if (error) showToast(error.message, 'error');
 }
 
-export async function riderHandleSignIn(e) {
+let riderAuthMode = 'signin';
+
+export function switchRiderAuthTab(mode) {
+  riderAuthMode = mode;
+  document.getElementById('rider-tab-signin')?.classList.toggle('active', mode === 'signin');
+  document.getElementById('rider-tab-signup')?.classList.toggle('active', mode === 'signup');
+  document.getElementById('rider-signup-name-wrap')?.classList.toggle('hidden', mode !== 'signup');
+  const btn = document.getElementById('rider-auth-submit-btn');
+  if (btn) btn.textContent = mode === 'signin' ? 'Sign In to Rider App' : 'Create Rider Account';
+}
+
+export async function riderHandleAuthSubmit(e) {
   e.preventDefault();
   if (!supabaseClient) return;
   const email = document.getElementById('rider-login-email')?.value.trim() || '';
   const password = document.getElementById('rider-login-pass')?.value || '';
-  const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
-  if (error) return showToast(error.message, 'error');
-  await loadRiderSession();
+  const fullName = document.getElementById('rider-signup-name')?.value.trim() || '';
+  const btn = document.getElementById('rider-auth-submit-btn');
+  if (btn) btn.disabled = true;
+
+  try {
+    if (riderAuthMode === 'signup') {
+      const { data, error } = await supabaseClient.auth.signUp({
+        email,
+        password,
+        options: { data: { full_name: fullName || email.split('@')[0] } }
+      });
+      if (error) throw error;
+      if (data?.user) {
+        await supabaseClient.from('profiles').upsert({
+          id: data.user.id,
+          email,
+          full_name: fullName || email.split('@')[0],
+          role: 'buyer'
+        });
+      }
+      showToast('Account created! Now fill out your Rider Application.');
+    } else {
+      const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
+      if (error) throw error;
+    }
+    await loadRiderSession();
+  } catch (err) {
+    showToast(err.message || 'Authentication failed.', 'error');
+  } finally {
+    if (btn) btn.disabled = false;
+  }
 }
 
 export async function riderSignOut() {
@@ -539,7 +578,8 @@ async function completeDelivery(orderId, podUrl) {
 Object.assign(window, {
   triggerRiderPwaInstall,
   riderSignInWithGoogle,
-  riderHandleSignIn,
+  switchRiderAuthTab,
+  riderHandleAuthSubmit,
   riderSignOut,
   submitRiderApplication,
   toggleRiderOnlineStatus,
