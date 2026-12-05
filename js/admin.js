@@ -10,11 +10,13 @@ export async function loadAdminDashboard() {
   const [
     { data: sellers, error: sellersErr },
     { data: orders, error: ordersErr },
-    { data: profiles }
+    { data: profiles },
+    { data: riders }
   ] = await Promise.all([
     supabaseClient.from('sellers').select('*').order('created_at', { ascending: false }),
     supabaseClient.from('orders').select('*').order('created_at', { ascending: false }),
-    supabaseClient.from('profiles').select('id')
+    supabaseClient.from('profiles').select('id'),
+    supabaseClient.from('riders').select('*').order('created_at', { ascending: false })
   ]);
 
   if (sellersErr) showToast(`Failed to load sellers: ${sellersErr.message}`, 'error');
@@ -22,6 +24,7 @@ export async function loadAdminDashboard() {
 
   state.adminSellers = sellers || [];
   state.adminOrders = orders || [];
+  state.adminRiders = riders || [];
 
   const activeOrders = state.adminOrders.filter(o => o.status !== 'cancelled');
   const gmv = activeOrders.reduce((s, o) => s + Number(o.total_amount || 0), 0);
@@ -82,6 +85,37 @@ export async function loadAdminDashboard() {
         </tr>
       `;
     }).join('');
+  }
+
+
+  const ridersTbody = document.getElementById('admin-riders-tbody');
+  if (ridersTbody) {
+    const visibleRiders = state.adminRiders.filter(r => String(r.status || 'pending').toLowerCase() !== 'rejected');
+    if (!visibleRiders.length) {
+      ridersTbody.innerHTML = `<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:1rem;">No active or pending rider applications yet.</td></tr>`;
+    } else {
+      ridersTbody.innerHTML = visibleRiders.map(r => {
+        const st = String(r.status || 'pending').toLowerCase();
+        const isPending = st === 'pending';
+        const isApproved = st === 'approved';
+        const isSuspended = st === 'suspended';
+        return `
+          <tr>
+            <td><strong>${escapeHtml(r.full_name)}</strong></td>
+            <td>${escapeHtml(r.phone || '')} • ${escapeHtml(r.vehicle_type || 'Motorcycle')} ${r.plate_number ? `(${escapeHtml(r.plate_number)})` : ''}</td>
+            <td>${escapeHtml(r.service_area || 'All Areas')}</td>
+            <td><span class="badge status-${escapeHtml(st)}">${escapeHtml(st.toUpperCase())}</span></td>
+            <td>
+              <div style="display:flex;gap:0.35rem;flex-wrap:wrap;">
+                ${!isApproved ? `<button class="success-btn sm" onclick="updateRiderApproval('${escapeHtml(r.id)}', '${escapeHtml(r.user_id)}', 'approved')">${isSuspended ? '✓ Reactivate' : '✓ Approve'}</button>` : ''}
+                ${isPending ? `<button class="danger-outline sm" onclick="updateRiderApproval('${escapeHtml(r.id)}', '${escapeHtml(r.user_id)}', 'rejected')">✕ Reject</button>` : ''}
+                ${isApproved ? `<button class="secondary sm" style="border-color:#f59e0b;color:#b45309;" onclick="updateRiderApproval('${escapeHtml(r.id)}', '${escapeHtml(r.user_id)}', 'suspended')">⏸ Suspend</button>` : ''}
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
   }
 
   document.getElementById('admin-orders-tbody').innerHTML = state.adminOrders.map(o => {
@@ -210,7 +244,32 @@ export async function toggleSellerCommissionExempt(sellerRowId, exemptState) {
   await loadAdminDashboard();
 }
 
+
+export async function updateRiderApproval(riderRowId, userId, status) {
+  const { data, error } = await supabaseClient
+    .from('riders')
+    .update({ status })
+    .eq('id', riderRowId)
+    .select();
+  if (error) return showToast(error.message, 'error');
+  if (!data || !data.length) return showToast('Blocked by database RLS policy for riders.', 'error');
+
+  try {
+    if (status === 'approved') {
+      await createNotification(userId, 'Rider Application Approved!', 'You can now accept parcel pickups in the MarketHub Rider App (rider.html).');
+    } else if (status === 'suspended') {
+      await createNotification(userId, 'Rider Account Suspended', 'Your rider account was temporarily suspended by the admin.');
+    } else if (status === 'rejected') {
+      await createNotification(userId, 'Rider Application Rejected', 'Your rider application was not approved by the admin.');
+    }
+  } catch (_) {}
+
+  showToast(`Rider status updated to ${status}.`);
+  await loadAdminDashboard();
+}
+
 Object.assign(window, {
+  updateRiderApproval,
   updateSellerApproval,
   toggleSellerCommissionExempt,
   terminateAndDeleteSeller
