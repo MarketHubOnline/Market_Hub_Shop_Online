@@ -68,7 +68,7 @@ export async function riderSignInWithGoogle() {
   if (error) showToast(error.message, 'error');
 }
 
-let riderAuthMode = 'signin';
+let riderAuthMode = window.__riderAuthMode || 'signin';
 
 function showRiderAuthMsg(text, type = 'error') {
   const box = document.getElementById('rider-auth-msg');
@@ -89,6 +89,7 @@ function showRiderAuthMsg(text, type = 'error') {
 
 export function switchRiderAuthTab(mode) {
   riderAuthMode = mode;
+  window.__riderAuthMode = mode;
   document.getElementById('rider-tab-signin')?.classList.toggle('active', mode === 'signin');
   document.getElementById('rider-tab-signup')?.classList.toggle('active', mode === 'signup');
   document.getElementById('rider-signup-name-wrap')?.classList.toggle('hidden', mode !== 'signup');
@@ -109,8 +110,9 @@ export async function riderHandleAuthSubmit(e) {
   if (btn) btn.disabled = true;
   showRiderAuthMsg('');
 
+  const activeMode = window.__riderAuthMode || riderAuthMode;
   try {
-    if (riderAuthMode === 'signup') {
+    if (activeMode === 'signup') {
       const { data, error } = await supabaseClient.auth.signUp({
         email,
         password,
@@ -612,6 +614,7 @@ async function completeDelivery(orderId, podUrl) {
   await loadRiderDashboard();
 }
 
+window.__riderSubmit = riderHandleAuthSubmit;
 Object.assign(window, {
   triggerRiderPwaInstall,
   riderSignInWithGoogle,
