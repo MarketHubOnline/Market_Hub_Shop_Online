@@ -1011,6 +1011,27 @@
       </div>
 
       <div class="panel">
+        <div class="row-between" style="margin-bottom:0.5rem;">
+          <h3 style="margin:0;">🛵 Rider Applications &amp; Fleet</h3>
+          <a href="rider.html" target="_blank" style="font-size:0.8rem;font-weight:700;color:var(--primary-dark);text-decoration:none;">Open Rider PWA →</a>
+        </div>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Rider Name</th>
+                <th>Phone &amp; Vehicle</th>
+                <th>Service Area</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="admin-riders-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel">
         <h3 style="margin:0 0 0.5rem;">All Platform Orders &amp; Commission Tracker</h3>
         <div style="overflow-x:auto;">
           <table>
@@ -1717,7 +1738,7 @@
   <div id="toast-container" class="toast-container"></div>
 
 <!-- Modular ES6 Entry Point -->
-  <script type="module" src="js/chat.js?v=20261204_01"></script>
+  <script type="module" src="js/chat.js?v=20261205_01"></script>
   <script>
     if ('serviceWorker' in navigator) {
       let swRefreshing = false;
