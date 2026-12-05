@@ -725,6 +725,7 @@ export function renderBuyerOrders() {
             ${o.proof_of_delivery_url ? `<button class="secondary sm" onclick="openQrZoom('Proof of Delivery', '${escapeHtml(o.proof_of_delivery_url)}')">📸 Proof of Delivery</button>` : ''}
             <button class="secondary sm" onclick="openReceiptModal('${escapeHtml(o.id)}', 'buyer')">🧾 View Receipt</button>
             <button class="secondary sm" onclick="openDirectChat('${escapeHtml(o.seller_id)}', '${escapeHtml(o.shop_name || 'Seller')}')">💬 Chat Seller</button>
+            ${['shipped', 'out_for_delivery'].includes(o.status) ? `<button class="success-btn sm" onclick="confirmBuyerOrderReceived('${escapeHtml(o.id)}')">✓ Order Received</button>` : ''}
             ${o.status === 'pending' ? `<button class="danger-outline sm" onclick="cancelBuyerOrder('${escapeHtml(o.id)}')">Cancel Order</button>` : ''}
             ${canDelete
               ? `<button class="danger-outline sm" onclick="deletePurchaseHistoryOrder('${escapeHtml(o.id)}')">🗑️ Delete</button>`
@@ -788,6 +789,49 @@ export async function clearCompletedOrCancelledPurchaseHistory() {
   state.buyerOrders = state.buyerOrders.filter(o => !hiddenIds.has(String(o.id)));
   renderBuyerOrders();
   showToast('Completed and cancelled purchase history cleared.');
+}
+
+
+export async function confirmBuyerOrderReceived(orderId) {
+  if (!supabaseClient || !state.currentUser || !orderId) return;
+  const orderObj = state.buyerOrders.find(o => String(o.id) === String(orderId));
+  if (!orderObj || !['shipped', 'out_for_delivery'].includes(orderObj.status)) {
+    return showToast('Only shipped or out-for-delivery orders can be confirmed.', 'warning');
+  }
+  if (!confirm('Have you received this order in good condition? Once confirmed as Delivered, it can no longer be cancelled.')) {
+    return;
+  }
+
+  const updates = { status: 'delivered', payment_status: 'paid' };
+  if (orderObj.delivery_mode === 'platform_rider') {
+    updates.pickup_status = 'delivered';
+  }
+
+  const { data: updatedRows, error } = await supabaseClient
+    .from('orders')
+    .update(updates)
+    .eq('id', orderId)
+    .eq('buyer_id', state.currentUser.id)
+    .in('status', ['shipped', 'out_for_delivery'])
+    .select('id');
+
+  if (error) return showToast(error.message || 'Could not confirm order.', 'error');
+  if (!updatedRows || !updatedRows.length) {
+    return showToast('Order status could not be updated. Check Supabase RLS policy for buyers.', 'warning');
+  }
+
+  if (orderObj.seller_id) {
+    const code = String(orderId).slice(0, 8).toUpperCase();
+    await supabaseClient.from('notifications').insert({
+      user_id: orderObj.seller_id,
+      title: 'Buyer Confirmed Order Received',
+      message: `${orderObj.buyer_name || 'Buyer'} confirmed receipt of Order #${code}.`,
+      is_read: false
+    }).catch(() => {});
+  }
+
+  showToast('Order marked as Delivered! You can now rate your item.');
+  await loadBuyerOrders();
 }
 
 export async function cancelBuyerOrder(orderId) {
@@ -1121,6 +1165,7 @@ Object.assign(window, {
   changeUserPassword,
   loadAvailableVouchersWallet,
   copyVoucherCode,
+  confirmBuyerOrderReceived,
   cancelBuyerOrder,
   deletePurchaseHistoryOrder,
   clearCompletedOrCancelledPurchaseHistory,
