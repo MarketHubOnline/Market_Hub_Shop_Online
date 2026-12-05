@@ -1,5 +1,5 @@
 // =========================================================
-// MULTI-SELLER CHECKOUT, VOUCHER (DISCOUNT + FREE SHIP), COD & QR PAYMENT
+// MULTI-SELLER CHECKOUT, PER-SHOP VOUCHERS (DISCOUNT + FREE SHIP), COD & QR PAYMENT
 // =========================================================
 import { supabaseClient, getSellerCommissionRate, state } from './config.js';
 import { escapeHtml, formatPeso, adjustOrderStock, showToast } from './utils.js';
@@ -88,16 +88,23 @@ export async function placeOrder() {
       grouped[item.seller_id].push(item);
     });
 
-    let activeVoucher = state.appliedCheckoutVoucher || null;
-    if (activeVoucher?.id) {
-      const { data: freshVoucher } = await supabaseClient
+    // Collect all applied per-shop voucher IDs and verify fresh state from DB
+    const voucherMap = state.appliedCheckoutVouchers || {};
+    const voucherIds = [];
+    Object.values(voucherMap).forEach(entry => {
+      if (entry?.discount?.id) voucherIds.push(entry.discount.id);
+      if (entry?.free_shipping?.id) voucherIds.push(entry.free_shipping.id);
+    });
+
+    const freshVouchersById = {};
+    if (voucherIds.length) {
+      const { data: freshList } = await supabaseClient
         .from('vouchers')
         .select('*')
-        .eq('id', activeVoucher.id)
-        .maybeSingle();
-      if (freshVoucher) {
-        activeVoucher = freshVoucher;
-      }
+        .in('id', voucherIds);
+      (freshList || []).forEach(v => {
+        freshVouchersById[String(v.id)] = v;
+      });
     }
 
     const now = new Date();
@@ -107,37 +114,46 @@ export async function placeOrder() {
       const rawShippingFee = computeShippingForSellerGroup(sellerId, items, barangay);
       const notes = shopNotesMap[sellerId] || '';
 
+      const shopVoucherEntry = voucherMap[sellerId] || {};
+      const candidateVouchers = [shopVoucherEntry.discount, shopVoucherEntry.free_shipping].filter(Boolean);
+
       let itemDiscount = 0;
       let shippingDiscount = 0;
-      let usedVoucherCode = '';
-      let voucherNoteTag = '';
+      const usedVouchersForOrder = [];
+      const voucherNoteTags = [];
 
-      const currentUsed = Number(activeVoucher?.used_count || 0);
-      const maxUses = Number(activeVoucher?.usage_limit ?? Infinity);
-      const hasUsageLeft = currentUsed < maxUses;
-      const notExpired = !activeVoucher?.expires_at || new Date(activeVoucher.expires_at) >= now;
-      const isActive = activeVoucher?.is_active !== false;
+      for (const rawV of candidateVouchers) {
+        const v = freshVouchersById[String(rawV.id)] || rawV;
+        const currentUsed = Number(v?.used_count || 0);
+        const maxUses = Number(v?.usage_limit ?? Infinity);
+        const hasUsageLeft = currentUsed < maxUses;
+        const notExpired = !v?.expires_at || new Date(v.expires_at) >= now;
+        const isActive = v?.is_active !== false;
 
-      if (
-        activeVoucher &&
-        activeVoucher.seller_id === sellerId &&
-        isActive &&
-        notExpired &&
-        hasUsageLeft &&
-        rawSubtotal >= Number(activeVoucher.min_spend || 0)
-      ) {
-        usedVoucherCode = activeVoucher.code;
-        if (activeVoucher.discount_type === 'free_shipping') {
-          const cap = Number(activeVoucher.discount_value || 0);
-          shippingDiscount = cap > 0 ? Math.min(rawShippingFee, cap) : rawShippingFee;
-          voucherNoteTag = `[Voucher ${usedVoucherCode}: Free Shipping -${formatPeso(shippingDiscount)}]`;
-        } else if (activeVoucher.discount_type === 'percent') {
-          const calc = rawSubtotal * (Number(activeVoucher.discount_value) / 100);
-          itemDiscount = Math.min(rawSubtotal, Number(calc.toFixed(2)));
-          voucherNoteTag = `[Voucher ${usedVoucherCode}: -${formatPeso(itemDiscount)}]`;
-        } else {
-          itemDiscount = Math.min(rawSubtotal, Number(activeVoucher.discount_value));
-          voucherNoteTag = `[Voucher ${usedVoucherCode}: -${formatPeso(itemDiscount)}]`;
+        if (
+          v &&
+          v.seller_id === sellerId &&
+          isActive &&
+          notExpired &&
+          hasUsageLeft &&
+          rawSubtotal >= Number(v.min_spend || 0)
+        ) {
+          if (v.discount_type === 'free_shipping') {
+            const cap = Number(v.discount_value || 0);
+            const disc = cap > 0 ? Math.min(rawShippingFee, cap) : rawShippingFee;
+            shippingDiscount = Math.min(rawShippingFee, shippingDiscount + disc);
+            voucherNoteTags.push(`[Voucher ${v.code}: Free Shipping -${formatPeso(disc)}]`);
+          } else if (v.discount_type === 'percent') {
+            const calc = rawSubtotal * (Number(v.discount_value) / 100);
+            const disc = Math.min(rawSubtotal - itemDiscount, Number(calc.toFixed(2)));
+            itemDiscount += disc;
+            voucherNoteTags.push(`[Voucher ${v.code}: -${formatPeso(disc)}]`);
+          } else {
+            const disc = Math.min(rawSubtotal - itemDiscount, Number(v.discount_value));
+            itemDiscount += disc;
+            voucherNoteTags.push(`[Voucher ${v.code}: -${formatPeso(disc)}]`);
+          }
+          usedVouchersForOrder.push({ v, currentUsed, maxUses });
         }
       }
 
@@ -155,7 +171,7 @@ export async function placeOrder() {
         buyer_phone: recipientPhone,
         delivery_barangay: barangay,
         delivery_address: `[${addressLabel}] ${barangay} — ${address}`,
-        delivery_notes: voucherNoteTag ? `${notes} ${voucherNoteTag}`.trim() : notes,
+        delivery_notes: voucherNoteTags.length ? `${notes} ${voucherNoteTags.join(' ')}`.trim() : notes,
         seller_id: sellerId,
         shop_name: shopName,
         items: items,
@@ -167,32 +183,36 @@ export async function placeOrder() {
         payment_method: state.selectedPaymentMethod,
         payment_reference: state.selectedPaymentMethod === 'QR' ? qrRef : 'COD',
         payment_status: state.selectedPaymentMethod === 'QR' ? 'submitted' : 'unpaid',
-        status: 'pending'
+        status: 'pending',
+        delivery_mode: 'own_rider',
+        pickup_status: 'none'
       };
 
       const { error: ordErr } = await supabaseClient.from('orders').insert(orderPayload);
       if (ordErr) throw ordErr;
 
-      if (usedVoucherCode && activeVoucher && hasUsageLeft) {
+      for (const { v, currentUsed, maxUses } of usedVouchersForOrder) {
         const nextUsedCount = currentUsed + 1;
         await supabaseClient
           .from('vouchers')
           .update({ used_count: nextUsedCount })
-          .eq('id', activeVoucher.id)
+          .eq('id', v.id)
           .lt('used_count', maxUses);
-        activeVoucher.used_count = nextUsedCount;
+        v.used_count = nextUsedCount;
       }
 
       await adjustOrderStock(items, -1, state.allProducts);
 
+      const usedCodesStr = usedVouchersForOrder.map(x => x.v.code).join(', ');
       await createNotification(
         sellerId,
         'New Customer Order Received',
-        `${recipientName} ordered ${items.length} item(s) totaling ${formatPeso(totalAmount)} (${state.selectedPaymentMethod})${usedVoucherCode ? ` using voucher ${usedVoucherCode}` : ''}.`
+        `${recipientName} ordered ${items.length} item(s) totaling ${formatPeso(totalAmount)} (${state.selectedPaymentMethod})${usedCodesStr ? ` using voucher(s): ${usedCodesStr}` : ''}.`
       );
     }
 
     state.appliedCheckoutVoucher = null;
+    state.appliedCheckoutVouchers = {};
     state.cart = [];
     const qrRefEl = document.getElementById('checkout-qr-ref');
     if (qrRefEl) qrRefEl.value = '';
