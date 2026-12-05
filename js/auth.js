@@ -90,6 +90,7 @@ export async function signOut() {
   state.currentProfile = null;
   state.currentSellerRecord = null;
   state.appliedCheckoutVoucher = null;
+  state.appliedCheckoutVouchers = {};
   loadCartForCurrentUser();
   updateAuthUI();
   switchView('marketplace');
@@ -108,6 +109,7 @@ function attachAuthStateWatcher() {
       state.currentProfile = null;
       state.currentSellerRecord = null;
       state.appliedCheckoutVoucher = null;
+  state.appliedCheckoutVouchers = {};
       loadCartForCurrentUser();
       updateAuthUI();
     }
