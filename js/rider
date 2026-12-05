@@ -70,23 +70,44 @@ export async function riderSignInWithGoogle() {
 
 let riderAuthMode = 'signin';
 
+function showRiderAuthMsg(text, type = 'error') {
+  const box = document.getElementById('rider-auth-msg');
+  if (!box) return;
+  if (!text) {
+    box.classList.add('hidden');
+    box.textContent = '';
+    return;
+  }
+  box.classList.remove('hidden');
+  if (type === 'success') {
+    box.style.cssText = 'padding:0.65rem 0.8rem;border-radius:8px;margin-bottom:0.8rem;font-size:0.81rem;line-height:1.4;background:#f0fdf4;border:1px solid #bbf7d0;color:#166534;';
+  } else {
+    box.style.cssText = 'padding:0.65rem 0.8rem;border-radius:8px;margin-bottom:0.8rem;font-size:0.81rem;line-height:1.4;background:#fef2f2;border:1px solid #fecaca;color:#991b1b;';
+  }
+  box.textContent = text;
+}
+
 export function switchRiderAuthTab(mode) {
   riderAuthMode = mode;
   document.getElementById('rider-tab-signin')?.classList.toggle('active', mode === 'signin');
   document.getElementById('rider-tab-signup')?.classList.toggle('active', mode === 'signup');
   document.getElementById('rider-signup-name-wrap')?.classList.toggle('hidden', mode !== 'signup');
+  const nameInp = document.getElementById('rider-signup-name');
+  if (nameInp) nameInp.required = (mode === 'signup');
   const btn = document.getElementById('rider-auth-submit-btn');
   if (btn) btn.textContent = mode === 'signin' ? 'Sign In to Rider App' : 'Create Rider Account';
+  showRiderAuthMsg('');
 }
 
 export async function riderHandleAuthSubmit(e) {
   e.preventDefault();
-  if (!supabaseClient) return;
+  if (!supabaseClient) return showRiderAuthMsg('Supabase is not configured.');
   const email = document.getElementById('rider-login-email')?.value.trim() || '';
   const password = document.getElementById('rider-login-pass')?.value || '';
   const fullName = document.getElementById('rider-signup-name')?.value.trim() || '';
   const btn = document.getElementById('rider-auth-submit-btn');
   if (btn) btn.disabled = true;
+  showRiderAuthMsg('');
 
   try {
     if (riderAuthMode === 'signup') {
@@ -96,22 +117,38 @@ export async function riderHandleAuthSubmit(e) {
         options: { data: { full_name: fullName || email.split('@')[0] } }
       });
       if (error) throw error;
-      if (data?.user) {
+
+      // Supabase returns identities: [] if email is already registered when email confirmation is on
+      if (data?.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+        switchRiderAuthTab('signin');
+        showRiderAuthMsg('This email is already registered in MarketHub. Please Sign In instead.');
+        return;
+      }
+
+      if (data?.session && data?.user) {
         await supabaseClient.from('profiles').upsert({
           id: data.user.id,
           email,
           full_name: fullName || email.split('@')[0],
           role: 'buyer'
         });
+        showToast('Account created! Now fill out your Rider Application.');
+        await loadRiderSession();
+      } else {
+        // Email confirmation is enabled in Supabase
+        switchRiderAuthTab('signin');
+        showRiderAuthMsg('Account created! Please check your email inbox/spam to confirm your email, then Sign In.', 'success');
+        showToast('Check your email to confirm, then Sign In.');
       }
-      showToast('Account created! Now fill out your Rider Application.');
     } else {
       const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
       if (error) throw error;
+      await loadRiderSession();
     }
-    await loadRiderSession();
   } catch (err) {
-    showToast(err.message || 'Authentication failed.', 'error');
+    const msg = err?.message || 'Authentication failed.';
+    showRiderAuthMsg(msg);
+    showToast(msg, 'error');
   } finally {
     if (btn) btn.disabled = false;
   }
