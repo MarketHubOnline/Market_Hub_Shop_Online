@@ -63,7 +63,7 @@
 
       <div id="rider-auth-msg" class="hidden" style="padding:0.65rem 0.8rem;border-radius:8px;margin-bottom:0.8rem;font-size:0.81rem;line-height:1.4;"></div>
 
-      <form onsubmit="riderHandleAuthSubmit(event)">
+      <form onsubmit="if(window.__riderSubmit){return window.__riderSubmit(event);} event.preventDefault(); const b=document.getElementById('rider-auth-msg'); if(b){b.classList.remove('hidden'); b.style.cssText='padding:0.65rem 0.8rem;border-radius:8px;margin-bottom:0.8rem;font-size:0.81rem;background:#fef2f2;border:1px solid #fecaca;color:#991b1b;'; b.textContent='Error: js/rider.js did not load. Make sure rider.js is inside the js/ folder and hard-refresh.';} return false;">
         <div id="rider-signup-name-wrap" class="hidden" style="margin-bottom:0.75rem;">
           <label class="field-label">Full Name *</label>
           <input type="text" id="rider-signup-name" placeholder="Kuya Juan Dela Cruz" />
@@ -187,6 +187,24 @@
   <input type="file" id="pod-file-input" accept="image/*" capture="environment" class="hidden" onchange="handlePodFileSelected(event)" />
   <div id="toast-container" class="toast-container"></div>
 
-  <script type="module" src="js/rider.js?v=20261205_03"></script>
+  <script>
+    window.__riderAuthMode = 'signin';
+    window.switchRiderAuthTab = function(mode) {
+      window.__riderAuthMode = mode;
+      var sIn = document.getElementById('rider-tab-signin');
+      var sUp = document.getElementById('rider-tab-signup');
+      var wrap = document.getElementById('rider-signup-name-wrap');
+      var nameInp = document.getElementById('rider-signup-name');
+      var btn = document.getElementById('rider-auth-submit-btn');
+      var msg = document.getElementById('rider-auth-msg');
+      if (sIn) sIn.classList.toggle('active', mode === 'signin');
+      if (sUp) sUp.classList.toggle('active', mode === 'signup');
+      if (wrap) wrap.classList.toggle('hidden', mode !== 'signup');
+      if (nameInp) nameInp.required = (mode === 'signup');
+      if (btn) btn.textContent = mode === 'signin' ? 'Sign In to Rider App' : 'Create Rider Account';
+      if (msg) { msg.classList.add('hidden'); msg.textContent = ''; }
+    };
+  </script>
+  <script type="module" src="js/rider.js?v=20261205_04"></script>
 </body>
 </html>
