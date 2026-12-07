@@ -1,8 +1,9 @@
-const CACHE_NAME = 'markethub-v6-20261207_01';
+const CACHE_NAME = 'markethub-v8-20261207_2';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
 });
+
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
@@ -21,23 +22,39 @@ self.addEventListener('message', (event) => {
   }
 });
 
+function fetchWithTimeout(request, timeoutMs = 3000) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('Network timeout')), timeoutMs);
+    fetch(request)
+      .then((res) => {
+        clearTimeout(timer);
+        resolve(res);
+      })
+      .catch((err) => {
+        clearTimeout(timer);
+        reject(err);
+      });
+  });
+}
+
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
 
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Huwag i-cache ang manifest o sw.js nang matagal; laging kunin ang bago kung online
-  if (url.pathname.endsWith('/sw.js') || url.pathname.endsWith('/sw_2.js') || url.pathname.endsWith('/manifest.json') || url.pathname.endsWith('/rider-manifest.json')) {
+  // Always fetch fresh manifest & sw.js when online
+  if (url.pathname.endsWith('/sw.js') || url.pathname.endsWith('/manifest.json')) {
     event.respondWith(
       fetch(event.request, { cache: 'no-store' }).catch(() => caches.match(event.request))
     );
     return;
   }
 
+  // Navigation requests: Network-first with 3s timeout fallback to cache
   if (event.request.mode === 'navigate') {
     event.respondWith(
-      fetch(event.request, { cache: 'no-store' })
+      fetchWithTimeout(new Request(event.request, { cache: 'no-store' }), 3000)
         .then((res) => {
           if (res && res.ok) {
             const clone = res.clone();
@@ -49,7 +66,6 @@ self.addEventListener('fetch', (event) => {
           return (
             (await caches.match(event.request)) ||
             (await caches.match('./index.html')) ||
-            (await caches.match('./rider.html')) ||
             Response.error()
           );
         })
@@ -57,15 +73,20 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // Static assets (CSS, JS, images): Stale-While-Revalidate for fast loading
   event.respondWith(
-    fetch(event.request)
-      .then((res) => {
-        if (res && res.status === 200 && res.type === 'basic') {
-          const clone = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
-        }
-        return res;
-      })
-      .catch(() => caches.match(event.request))
+    caches.match(event.request).then((cached) => {
+      const networkFetch = fetch(event.request)
+        .then((res) => {
+          if (res && res.status === 200 && res.type === 'basic') {
+            const clone = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+          }
+          return res;
+        })
+        .catch(() => cached);
+
+      return cached || networkFetch;
+    })
   );
 });
