@@ -119,7 +119,6 @@ export async function deleteImagesFromBucket(urls = []) {
   }
 }
 
-
 const VARIANT_TAG_START = '[VARIANTS_JSON]';
 const VARIANT_TAG_END = '[/VARIANTS_JSON]';
 
@@ -128,7 +127,14 @@ export function parseProductVariantsFromDesc(rawDesc = '') {
   const sIdx = text.indexOf(VARIANT_TAG_START);
   const eIdx = text.indexOf(VARIANT_TAG_END);
   if (sIdx === -1 || eIdx === -1 || eIdx <= sIdx) {
-    return { cleanDesc: text.trim(), groupLabel: '', variants: [] };
+    return {
+      cleanDesc: text.trim(),
+      groupLabel: '',
+      variants: [],
+      colors: [],
+      weight_kg: 0.5,
+      bulky_tier: 'standard'
+    };
   }
   const jsonPart = text.slice(sIdx + VARIANT_TAG_START.length, eIdx).trim();
   const cleanDesc = (text.slice(0, sIdx) + text.slice(eIdx + VARIANT_TAG_END.length)).trim();
@@ -137,30 +143,62 @@ export function parseProductVariantsFromDesc(rawDesc = '') {
     return {
       cleanDesc,
       groupLabel: String(parsed?.groupLabel || '').trim(),
-      variants: Array.isArray(parsed?.variants) ? parsed.variants : []
+      variants: Array.isArray(parsed?.variants) ? parsed.variants : [],
+      colors: Array.isArray(parsed?.colors) ? parsed.colors.map(c => String(c).trim()).filter(Boolean) : [],
+      weight_kg: Math.max(0.1, Number(parsed?.weight_kg || 0.5)),
+      bulky_tier: ['standard', 'medium', 'heavy'].includes(parsed?.bulky_tier) ? parsed.bulky_tier : 'standard'
     };
   } catch (_) {
-    return { cleanDesc, groupLabel: '', variants: [] };
+    return {
+      cleanDesc,
+      groupLabel: '',
+      variants: [],
+      colors: [],
+      weight_kg: 0.5,
+      bulky_tier: 'standard'
+    };
   }
 }
 
-export function buildDescriptionWithVariants(rawDesc = '', groupLabel = '', variants = []) {
+export function buildDescriptionWithVariants(
+  rawDesc = '',
+  groupLabel = '',
+  variants = [],
+  options = {}
+) {
   const { cleanDesc } = parseProductVariantsFromDesc(rawDesc);
   const validVariants = (variants || [])
     .map(v => ({
       name: String(v.name || '').trim(),
       price: Number(v.price || 0),
       cost_price: Number(v.cost_price || 0),
-      stock: Math.max(0, parseInt(v.stock, 10) || 0)
+      stock: Math.max(0, parseInt(v.stock, 10) || 0),
+      weight_kg: v.weight_kg ? Math.max(0.1, Number(v.weight_kg)) : undefined
     }))
     .filter(v => v.name && v.price > 0);
 
-  if (!validVariants.length) return cleanDesc;
-  const payload = JSON.stringify({
-    groupLabel: String(groupLabel || 'Option').trim() || 'Option',
-    variants: validVariants
-  });
-  return `${cleanDesc ? cleanDesc + '\n\n' : ''}${VARIANT_TAG_START}${payload}${VARIANT_TAG_END}`;
+  const colors = Array.isArray(options.colors)
+    ? options.colors.map(c => String(c).trim()).filter(Boolean)
+    : [];
+  const weight_kg = Math.max(0.1, Number(options.weight_kg || 0.5));
+  const bulky_tier = ['standard', 'medium', 'heavy'].includes(options.bulky_tier) ? options.bulky_tier : 'standard';
+
+  const hasCustomShipping = weight_kg !== 0.5 || bulky_tier !== 'standard';
+  if (!validVariants.length && !colors.length && !hasCustomShipping) {
+    return cleanDesc;
+  }
+
+  const payloadObj = {
+    weight_kg,
+    bulky_tier
+  };
+  if (colors.length) payloadObj.colors = colors;
+  if (validVariants.length) {
+    payloadObj.groupLabel = String(groupLabel || 'Size / Option').trim() || 'Size / Option';
+    payloadObj.variants = validVariants;
+  }
+
+  return `${cleanDesc ? cleanDesc + '\n\n' : ''}${VARIANT_TAG_START}${JSON.stringify(payloadObj)}${VARIANT_TAG_END}`;
 }
 
 export async function adjustOrderStock(orderItems = [], direction = -1, allProducts = []) {
@@ -188,17 +226,23 @@ export async function adjustOrderStock(orderItems = [], direction = -1, allProdu
     if (it.variant_name && nextDesc) {
       const parsed = parseProductVariantsFromDesc(nextDesc);
       if (parsed.variants.length) {
-        const targetName = String(it.variant_name).trim();
+        const rawTarget = String(it.variant_name).trim();
+        const parts = rawTarget.split(' • ').map(s => s.trim());
         let changed = false;
         const updatedVars = parsed.variants.map(v => {
-          if (String(v.name).trim() === targetName) {
+          const vName = String(v.name).trim();
+          if (vName === rawTarget || parts.includes(vName)) {
             changed = true;
             return { ...v, stock: Math.max(0, Number(v.stock || 0) + (direction * qty)) };
           }
           return v;
         });
         if (changed) {
-          nextDesc = buildDescriptionWithVariants(parsed.cleanDesc, parsed.groupLabel, updatedVars);
+          nextDesc = buildDescriptionWithVariants(parsed.cleanDesc, parsed.groupLabel, updatedVars, {
+            colors: parsed.colors,
+            weight_kg: parsed.weight_kg,
+            bulky_tier: parsed.bulky_tier
+          });
         }
       }
     }
