@@ -158,7 +158,13 @@ export async function loadSellerDashboard() {
     if (defFeeEl) defFeeEl.value = Number(state.currentSellerRecord.default_shipping_fee || 0);
     if (qrAccEl) qrAccEl.value = state.currentSellerRecord.qr_account_info || '';
 
-    state.tempBarangayRules = Array.isArray(state.currentSellerRecord.barangay_rates) ? [...state.currentSellerRecord.barangay_rates] : [];
+    const rawBrgyRates = Array.isArray(state.currentSellerRecord.barangay_rates) ? state.currentSellerRecord.barangay_rates : [];
+    const weightCfg = rawBrgyRates.find(r => r?.is_weight_config === true);
+    const wtLimitEl = document.getElementById('ship-weight-limit');
+    const wtExtraEl = document.getElementById('ship-extra-kg-fee');
+    if (wtLimitEl) wtLimitEl.value = Number(weightCfg?.weight_limit_kg ?? 5);
+    if (wtExtraEl) wtExtraEl.value = Number(weightCfg?.extra_fee_per_kg ?? 10);
+    state.tempBarangayRules = rawBrgyRates.filter(r => !r?.is_weight_config);
     state.tempSellerQrUrl = state.currentSellerRecord.qr_image_url || '';
     state.tempShopLogoUrl = state.currentSellerRecord.shop_logo || '';
     renderBarangayRules();
@@ -1008,23 +1014,76 @@ export function toggleProductShippingFeeInput() {
   }
 }
 
+function computeSuggestedPriceForMargin(cost, profitAmount, rate) {
+  const denom = Math.max(0.1, 1 - Number(rate || 0));
+  return Math.ceil(((Number(cost || 0) + Number(profitAmount || 0)) / denom) * 100) / 100;
+}
+
 export function updateProductProfitPreview() {
   const price = Number(document.getElementById('prod-price')?.value || 0);
   const cost = Number(document.getElementById('prod-cost-price')?.value || 0);
-  const comm = price * getSellerCommissionRate(state.currentUser?.id);
+  const rate = getSellerCommissionRate(state.currentUser?.id);
+  const comm = price * rate;
   const netProfit = price - cost - comm;
 
   const sellEl = document.getElementById('prev-sell-price');
   const costEl = document.getElementById('prev-cost-price');
+  const commLabelEl = document.getElementById('prev-comm-label');
   const commEl = document.getElementById('prev-comm-fee');
   const netEl = document.getElementById('prev-net-unit');
 
   if (sellEl) sellEl.textContent = formatPeso(price);
   if (costEl) costEl.textContent = formatPeso(cost);
+  if (commLabelEl) commLabelEl.textContent = rate === 0 ? '0% Admin Fee (Exempt)' : `${Math.round(rate * 100)}% Admin Fee`;
   if (commEl) commEl.textContent = formatPeso(comm);
   if (netEl) {
     netEl.textContent = formatPeso(netProfit);
     netEl.style.color = netProfit >= 0 ? 'var(--primary-dark)' : 'var(--danger)';
+  }
+
+  // Suggested Price Helper
+  const setSugg = (id, val) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = formatPeso(val);
+  };
+  const breakEven = computeSuggestedPriceForMargin(cost, 0, rate);
+  const p20 = computeSuggestedPriceForMargin(cost, cost * 0.20, rate);
+  const p30 = computeSuggestedPriceForMargin(cost, cost * 0.30, rate);
+  const p50 = computeSuggestedPriceForMargin(cost, cost * 0.50, rate);
+  const targetProfit = Math.max(0, Number(document.getElementById('prod-target-profit')?.value || 0));
+  const pTarget = computeSuggestedPriceForMargin(cost, targetProfit, rate);
+
+  setSugg('sugg-breakeven', breakEven);
+  setSugg('sugg-price-20', p20);
+  setSugg('sugg-price-30', p30);
+  setSugg('sugg-price-50', p50);
+  setSugg('sugg-target-price', pTarget);
+}
+
+export function applySuggestedPrice(marginPct) {
+  const cost = Number(document.getElementById('prod-cost-price')?.value || 0);
+  if (cost <= 0) return showToast('Enter your Capital Cost first.', 'warning');
+  const rate = getSellerCommissionRate(state.currentUser?.id);
+  const suggested = Math.ceil(computeSuggestedPriceForMargin(cost, cost * marginPct, rate));
+  const priceInp = document.getElementById('prod-price');
+  if (priceInp) {
+    priceInp.value = suggested;
+    updateProductProfitPreview();
+    showToast(`Applied +${Math.round(marginPct * 100)}% profit price (${formatPeso(suggested)})!`);
+  }
+}
+
+export function applyTargetProfitPrice() {
+  const cost = Number(document.getElementById('prod-cost-price')?.value || 0);
+  const targetProfit = Math.max(0, Number(document.getElementById('prod-target-profit')?.value || 0));
+  if (cost <= 0 && targetProfit <= 0) return showToast('Enter Capital Cost or Target Profit first.', 'warning');
+  const rate = getSellerCommissionRate(state.currentUser?.id);
+  const suggested = Math.ceil(computeSuggestedPriceForMargin(cost, targetProfit, rate));
+  const priceInp = document.getElementById('prod-price');
+  if (priceInp) {
+    priceInp.value = suggested;
+    updateProductProfitPreview();
+    showToast(`Selling Price set to ${formatPeso(suggested)}!`);
   }
 }
 
@@ -1568,7 +1627,14 @@ export async function saveSellerShippingAndQr(e) {
     description: document.getElementById('ship-shop-desc')?.value.trim() || '',
     shop_logo: state.tempShopLogoUrl || null,
     default_shipping_fee: Number(document.getElementById('ship-default-fee')?.value || 0),
-    barangay_rates: state.tempBarangayRules,
+    barangay_rates: [
+      ...state.tempBarangayRules,
+      {
+        is_weight_config: true,
+        weight_limit_kg: Math.max(0.5, Number(document.getElementById('ship-weight-limit')?.value || 5)),
+        extra_fee_per_kg: Math.max(0, Number(document.getElementById('ship-extra-kg-fee')?.value || 10))
+      }
+    ],
     qr_account_info: document.getElementById('ship-qr-account')?.value.trim() || '',
     qr_image_url: state.tempSellerQrUrl
   };
@@ -1705,6 +1771,8 @@ Object.assign(window, {
   renderSellerIncomeAnalytics,
   toggleProductShippingFeeInput,
   updateProductProfitPreview,
+  applySuggestedPrice,
+  applyTargetProfitPrice,
   triggerSlotFile,
   handleSlotFileChange,
   removePhotoSlot,
