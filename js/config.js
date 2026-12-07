@@ -11,6 +11,25 @@ export const supabaseClient = (window.supabase && SUPABASE_URL.startsWith('https
 export const COMMISSION_RATE = 0.10;
 export const COMMISSION_EXEMPT_SELLER_IDS = [];
 
+export const DELIVERY_ZONES = [
+  { id: 'zone1', label: 'Zone 1 — Bayan / Poblacion & Nearby (Base ₱40)', baseFee: 40 },
+  { id: 'zone2', label: 'Zone 2 — Mid-Distance Barangays 5–10km (Base ₱65)', baseFee: 65 },
+  { id: 'zone3', label: 'Zone 3 — Far Barangays 10–18km (Base ₱95)', baseFee: 95 },
+  { id: 'zone4', label: 'Zone 4 — Neighboring Towns / Out-of-Town (Base ₱130)', baseFee: 130 }
+];
+
+export const WEIGHT_FREE_LIMIT_KG = 3;
+export const WEIGHT_EXTRA_FEE_PER_KG = 10;
+export const BULKY_SURCHARGES = {
+  standard: 0,
+  medium: 25,
+  heavy: 50
+};
+
+export function getDeliveryZoneById(zoneId = 'zone1') {
+  return DELIVERY_ZONES.find(z => z.id === zoneId) || DELIVERY_ZONES[0];
+}
+
 export function getSellerCommissionRate(sellerId) {
   if (!sellerId) return COMMISSION_RATE;
   if (COMMISSION_EXEMPT_SELLER_IDS.includes(String(sellerId))) return 0;
