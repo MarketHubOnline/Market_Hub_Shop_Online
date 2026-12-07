@@ -921,20 +921,22 @@ export function openReceiptModal(orderId, source = 'buyer') {
 
   document.getElementById('receipt-content').innerHTML = `
     <div class="receipt-header">
-      <div style="font-size:1.15rem;font-weight:800;">🌿 MARKETHUB DELIVERY RECEIPT</div>
-      <div style="font-size:0.76rem;color:#475569;">Official Order Waybill &amp; Customer Proof of Purchase</div>
-      <div style="font-size:0.8rem;font-weight:700;margin-top:0.3rem;">Order ID: #${escapeHtml(String(o.id).slice(0, 8).toUpperCase())} • Date: ${new Date(o.created_at).toLocaleString()}</div>
+      <div style="font-size:1.18rem;font-weight:800;letter-spacing:0.02em;">🌿 MARKETHUB DELIVERY RECEIPT</div>
+      <div style="font-size:0.76rem;opacity:0.92;margin-top:0.15rem;">Official Order Waybill &amp; Customer Proof of Purchase</div>
+      <div style="font-size:0.8rem;font-weight:700;margin-top:0.38rem;display:inline-block;background:rgba(255,255,255,0.18);padding:0.2rem 0.65rem;border-radius:999px;">
+        Order #${escapeHtml(String(o.id).slice(0, 8).toUpperCase())} • ${new Date(o.created_at).toLocaleString()}
+      </div>
     </div>
 
     <div class="receipt-grid-2">
       <div>
-        <div style="font-size:0.72rem;font-weight:700;color:#64748b;text-transform:uppercase;">Seller / Merchant</div>
-        <strong>${escapeHtml(o.shop_name || 'Verified Seller')}</strong>
+        <div style="font-size:0.72rem;font-weight:700;color:#15803d;text-transform:uppercase;">🏪 Seller / Merchant</div>
+        <strong style="color:#0f3d22;">${escapeHtml(o.shop_name || 'Verified Seller')}</strong>
       </div>
       <div>
-        <div style="font-size:0.72rem;font-weight:700;color:#64748b;text-transform:uppercase;">Deliver To (Buyer)</div>
-        <strong>${escapeHtml(o.buyer_name)}</strong> (${escapeHtml(o.buyer_phone)})<br/>
-        <span>${escapeHtml(o.delivery_address)}</span>
+        <div style="font-size:0.72rem;font-weight:700;color:#15803d;text-transform:uppercase;">📍 Deliver To (Buyer)</div>
+        <strong style="color:#0f3d22;">${escapeHtml(o.buyer_name)}</strong> (${escapeHtml(o.buyer_phone)})<br/>
+        <span style="color:#334155;">${escapeHtml(o.delivery_address)}</span>
       </div>
     </div>
 
@@ -962,9 +964,9 @@ export function openReceiptModal(orderId, source = 'buyer') {
     <div class="receipt-total-box">
       <div class="row-between"><span>Items Subtotal:</span><strong>${formatPeso(sub)}</strong></div>
       <div class="row-between"><span>Delivery Fee:</span><strong>${formatPeso(ship)}</strong></div>
-      <div class="row-between" style="font-size:1rem;margin-top:0.35rem;padding-top:0.35rem;border-top:1px solid #94a3b8;">
-        <span>TOTAL AMOUNT (${escapeHtml(o.payment_method || 'COD')}):</span>
-        <strong>${formatPeso(o.total_amount)}</strong>
+      <div class="row-between" style="font-size:1.05rem;margin-top:0.4rem;padding-top:0.4rem;border-top:1px solid #fb923c;color:#c2410c;">
+        <strong>TOTAL AMOUNT (${escapeHtml(o.payment_method || 'COD')}):</strong>
+        <strong style="font-size:1.15rem;color:#ea580c;">${formatPeso(o.total_amount)}</strong>
       </div>
       <div style="font-size:0.75rem;margin-top:0.35rem;color:#334155;">
         Payment Status: <strong>${escapeHtml((o.payment_status || 'pending').toUpperCase())}</strong> • Ref #: <strong>${escapeHtml(o.payment_reference || 'COD')}</strong>
@@ -1035,8 +1037,15 @@ export function downloadReceiptAsImage() {
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, width, totalHeight);
 
-  // Outer dashed cut guide for easy cutting/arranging in Word
-  ctx.strokeStyle = '#cbd5e1';
+  // Colored top MarketHub header banner
+  const grad = ctx.createLinearGradient(0, 0, width, 96);
+  grad.addColorStop(0, '#0f4c29');
+  grad.addColorStop(1, '#16a34a');
+  ctx.fillStyle = grad;
+  ctx.fillRect(6, 6, width - 12, 88);
+
+  // Outer dashed cut guide in MarketHub green
+  ctx.strokeStyle = '#86efac';
   ctx.lineWidth = 1;
   ctx.setLineDash([4, 3]);
   ctx.strokeRect(4, 4, width - 8, totalHeight - 8);
@@ -1054,22 +1063,23 @@ export function downloadReceiptAsImage() {
   };
 
   let y = 28;
-  ctx.fillStyle = '#0f172a';
+  ctx.fillStyle = '#ffffff';
   ctx.textAlign = 'center';
   ctx.font = 'bold 15px "Courier New", monospace';
   ctx.fillText('MARKETHUB RECEIPT', width / 2, y);
   y += 16;
   ctx.font = '10px "Courier New", monospace';
-  ctx.fillStyle = '#475569';
+  ctx.fillStyle = '#dcfce7';
   ctx.fillText('Official Store Delivery Waybill', width / 2, y);
   y += 14;
-  ctx.fillStyle = '#0f172a';
+  ctx.fillStyle = '#fde047';
   ctx.font = 'bold 11px "Courier New", monospace';
   ctx.fillText(`ORDER #${orderCode}`, width / 2, y);
   y += 13;
+  ctx.fillStyle = '#ffffff';
   ctx.font = '10px "Courier New", monospace';
   ctx.fillText(new Date(o.created_at).toLocaleString(), width / 2, y);
-  y += 12;
+  y += 20;
 
   drawDashLine(y);
   y += 16;
@@ -1133,11 +1143,13 @@ export function downloadReceiptAsImage() {
   drawDashLine(y);
   y += 18;
 
+  ctx.fillStyle = '#ea580c';
   ctx.font = 'bold 14px "Courier New", monospace';
   ctx.textAlign = 'left';
   ctx.fillText(`TOTAL (${o.payment_method || 'COD'}):`, pad, y);
   ctx.textAlign = 'right';
   ctx.fillText(formatPeso(o.total_amount), width - pad, y);
+  ctx.fillStyle = '#0f172a';
   y += 18;
 
   ctx.font = '10px "Courier New", monospace';
