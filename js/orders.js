@@ -67,6 +67,7 @@ export async function persistUserAddresses(list) {
     phone: String(a.phone || '').trim(),
     barangay: String(a.barangay || '').trim(),
     address: String(a.address || '').trim(),
+    zone_id: String(a.zone_id || 'zone1').trim(),
     is_default: Boolean(a.is_default)
   }));
 
@@ -297,6 +298,7 @@ export async function saveAddressBookEntry(e) {
   const phone = document.getElementById('addr-book-phone')?.value.trim() || '';
   const barangay = document.getElementById('addr-book-barangay')?.value.trim() || '';
   const address = document.getElementById('addr-book-street')?.value.trim() || '';
+  const zone_id = document.getElementById('addr-book-zone')?.value || 'zone1';
   const is_default = Boolean(document.getElementById('addr-book-is-default')?.checked);
 
   if (!recipient_name || !phone || !barangay || !address) {
@@ -310,7 +312,7 @@ export async function saveAddressBookEntry(e) {
 
   if (editId) {
     list = list.map(a => String(a.id) === String(editId)
-      ? { ...a, label, recipient_name, phone, barangay, address, is_default: is_default || a.is_default }
+      ? { ...a, label, recipient_name, phone, barangay, address, zone_id, is_default: is_default || a.is_default }
       : a);
   } else {
     list.push({
@@ -320,6 +322,7 @@ export async function saveAddressBookEntry(e) {
       phone,
       barangay,
       address,
+      zone_id,
       is_default: is_default || list.length === 0
     });
   }
@@ -341,6 +344,7 @@ export function editSavedAddress(addrId) {
   document.getElementById('addr-book-phone').value = item.phone || '';
   document.getElementById('addr-book-barangay').value = item.barangay || '';
   document.getElementById('addr-book-street').value = item.address || '';
+  if (document.getElementById('addr-book-zone')) document.getElementById('addr-book-zone').value = item.zone_id || 'zone1';
   document.getElementById('addr-book-is-default').checked = Boolean(item.is_default);
   document.getElementById('addr-book-submit-btn').textContent = '💾 Update Address';
   document.getElementById('addr-book-cancel-btn')?.classList.remove('hidden');
@@ -354,6 +358,7 @@ export function resetAddressBookForm() {
   document.getElementById('addr-book-phone').value = prof.phone || '';
   document.getElementById('addr-book-barangay').value = '';
   document.getElementById('addr-book-street').value = '';
+  if (document.getElementById('addr-book-zone')) document.getElementById('addr-book-zone').value = 'zone1';
   document.getElementById('addr-book-is-default').checked = false;
   document.getElementById('addr-book-submit-btn').textContent = '➕ Save New Address';
   document.getElementById('addr-book-cancel-btn')?.classList.add('hidden');
