@@ -565,7 +565,19 @@
               </div>
               <div id="prod-shipping-fee-wrap">
                 <label class="field-label">Item Shipping Fee Override (₱)</label>
-                <input type="number" id="prod-shipping-fee" step="0.01" min="0" value="0" placeholder="0 = Use Barangay Rate" />
+                <input type="number" id="prod-shipping-fee" step="0.01" min="0" value="0" placeholder="0 = Use Zone & Weight Rate" />
+              </div>
+              <div>
+                <label class="field-label">Shipping Weight (kg) — Default 0.5kg</label>
+                <input type="number" id="prod-weight-kg" step="0.1" min="0.1" value="0.5" placeholder="0.5" />
+              </div>
+              <div>
+                <label class="field-label">Package Bulky Tier</label>
+                <select id="prod-bulky-tier">
+                  <option value="standard">📦 Standard (≤3kg Base Fare)</option>
+                  <option value="medium">🧺 Medium / Bulky (+₱25)</option>
+                  <option value="heavy">🪨 Heavy / Sack (+₱50)</option>
+                </select>
               </div>
             </div>
 
@@ -587,9 +599,15 @@
                 </div>
                 <button type="button" class="secondary sm" onclick="addProductVariantRow()">+ Add Option</button>
               </div>
-              <div style="margin-bottom:0.55rem;max-width:280px;">
-                <label class="field-label">Option Group Label (e.g. Weight, Size, Color)</label>
-                <input type="text" id="prod-variant-group" placeholder="e.g. Pack / Size" />
+              <div class="form-grid" style="margin-bottom:0.55rem;">
+                <div>
+                  <label class="field-label">Colors (Optional, comma-separated)</label>
+                  <input type="text" id="prod-colors-input" placeholder="e.g. Black, White, Red, Blue" />
+                </div>
+                <div>
+                  <label class="field-label">Size / Pack Group Label (Optional)</label>
+                  <input type="text" id="prod-variant-group" placeholder="e.g. Size or Pack" />
+                </div>
               </div>
               <div id="prod-variants-rows" style="display:flex;flex-direction:column;gap:0.45rem;"></div>
             </div>
@@ -1013,7 +1031,7 @@
       <div class="panel">
         <div class="row-between" style="margin-bottom:0.5rem;">
           <h3 style="margin:0;">🛵 Rider Applications &amp; Fleet</h3>
-          <a href="https://markethubonline.github.io/Rider/" target="_blank" style="font-size:0.8rem;font-weight:700;color:var(--primary-dark);text-decoration:none;">Open Rider PWA →</a>
+          <a href="rider.html" target="_blank" style="font-size:0.8rem;font-weight:700;color:var(--primary-dark);text-decoration:none;">Open Rider PWA →</a>
         </div>
         <div style="overflow-x:auto;">
           <table>
@@ -1263,6 +1281,15 @@
                     <label class="field-label">Complete Street / House / Office *</label>
                     <input type="text" id="addr-book-street" required placeholder="Sitio / Street / Bldg / Floor / Landmark" />
                   </div>
+                  <div style="grid-column:1/-1;">
+                    <label class="field-label">Delivery Zone (Distance from Town / Bayan) *</label>
+                    <select id="addr-book-zone">
+                      <option value="zone1">Zone 1 — Bayan / Poblacion &amp; Nearby (Base ₱40)</option>
+                      <option value="zone2">Zone 2 — Mid-Distance Barangays 5–10km (Base ₱65)</option>
+                      <option value="zone3">Zone 3 — Far Barangays 10–18km (Base ₱95)</option>
+                      <option value="zone4">Zone 4 — Neighboring Towns / Out-of-Town (Base ₱130)</option>
+                    </select>
+                  </div>
                 </div>
 
                 <label style="display:inline-flex;align-items:center;gap:0.45rem;font-size:0.82rem;margin-top:0.75rem;cursor:pointer;">
@@ -1450,6 +1477,15 @@
                   <label class="field-label">Barangay / Municipality *</label>
                   <input type="text" id="checkout-barangay" list="barangay-suggestions" placeholder="Type or select barangay..." oninput="recalculateCartCheckoutTotals()" />
                   <datalist id="barangay-suggestions"></datalist>
+                </div>
+                <div style="grid-column:1/-1;">
+                  <label class="field-label">Delivery Zone (Distance from Town / Bayan) *</label>
+                  <select id="checkout-zone" onchange="recalculateCartCheckoutTotals(); renderCartModal();">
+                    <option value="zone1">Zone 1 — Bayan / Poblacion &amp; Nearby (Base ₱40)</option>
+                    <option value="zone2">Zone 2 — Mid-Distance Barangays 5–10km (Base ₱65)</option>
+                    <option value="zone3">Zone 3 — Far Barangays 10–18km (Base ₱95)</option>
+                    <option value="zone4">Zone 4 — Neighboring Towns / Out-of-Town (Base ₱130)</option>
+                  </select>
                 </div>
                 <div style="grid-column:1/-1;">
                   <label class="field-label">Complete Street / House / Office Address *</label>
@@ -1738,7 +1774,7 @@
   <div id="toast-container" class="toast-container"></div>
 
 <!-- Modular ES6 Entry Point -->
-  <script type="module" src="js/chat.js?v=20261207_01"></script>
+  <script type="module" src="js/chat.js?v=20261207_02"></script>
   <script>
     if ('serviceWorker' in navigator) {
       let swRefreshing = false;
