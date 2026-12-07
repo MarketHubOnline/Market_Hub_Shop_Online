@@ -1,16 +1,18 @@
 // =========================================================
-// EXPANDED PRODUCT DETAIL PAGE (PDP) & REVIEWS DISPLAY
-// ========================================================
+// EXPANDED PRODUCT DETAIL PAGE (PDP) & SHOPEE-STYLE COLOR/SIZE OPTIONS
+// =========================================================
 import { state } from './config.js';
-import { escapeHtml, formatPeso, getProductImages, showToast } from './utils.js';
+import { escapeHtml, formatPeso, getProductImages, parseProductVariantsFromDesc, showToast } from './utils.js';
 import { switchView } from './navigation.js';
 import { selectCategory, updateShopSelectionUI, renderVerifiedShops, renderProducts } from './marketplace.js';
 import { openDirectChat } from './chat.js';
-import { parseProductVariantsFromDesc } from './seller.js';
 import { ensureShopReadyForBuyer } from './cart.js';
 
 let pdpActiveVariants = [];
 let pdpSelectedVariantIdx = -1;
+let pdpActiveColors = [];
+let pdpSelectedColorIdx = -1;
+let pdpShippingMeta = { weight_kg: 0.5, bulky_tier: 'standard' };
 
 function syncUrlParam(key, value) {
   try {
@@ -47,7 +49,7 @@ export async function shareProductLink(productId) {
 
   try {
     await navigator.clipboard.writeText(shareUrl);
-    showToast('Product link copied! I-paste na sa Facebook, Messenger, o TikTok.');
+    showToast('Product link copied! Share it on Facebook, Messenger, or TikTok.');
   } catch (_) {
     window.prompt('Copy this product link to share:', shareUrl);
   }
@@ -56,6 +58,19 @@ export async function shareProductLink(productId) {
 export function sharePdpProduct() {
   if (!state.activePdpProduct) return;
   shareProductLink(state.activePdpProduct.id);
+}
+
+export function selectPdpColor(idx) {
+  if (!Array.isArray(pdpActiveColors) || !pdpActiveColors[idx]) return;
+  pdpSelectedColorIdx = idx;
+
+  document.querySelectorAll('#pdp-variants-box .pdp-color-chip').forEach((btn, i) => {
+    const active = i === idx;
+    btn.style.borderColor = active ? '#ea580c' : 'var(--border)';
+    btn.style.background = active ? '#fff7ed' : '#ffffff';
+    btn.style.color = active ? '#c2410c' : 'var(--text)';
+    btn.style.fontWeight = active ? '700' : '600';
+  });
 }
 
 export function selectPdpVariant(idx) {
@@ -80,52 +95,99 @@ export function selectPdpVariant(idx) {
 
   document.querySelectorAll('#pdp-variants-box .pdp-var-chip').forEach((btn, i) => {
     const active = i === idx;
-    btn.style.borderColor = active ? 'var(--primary)' : 'var(--border)';
-    btn.style.background = active ? '#f0fdf4' : '#ffffff';
-    btn.style.color = active ? 'var(--primary-deep)' : 'var(--text)';
+    btn.style.borderColor = active ? '#ea580c' : 'var(--border)';
+    btn.style.background = active ? '#fff7ed' : '#ffffff';
+    btn.style.color = active ? '#c2410c' : 'var(--text)';
     btn.style.fontWeight = active ? '700' : '600';
   });
 }
 
 function renderPdpVariantsSection(prod) {
   const box = document.getElementById('pdp-variants-box');
-  if (!box) return;
+  if (!box) return '';
   const parsed = parseProductVariantsFromDesc(prod?.description || '');
   pdpActiveVariants = parsed.variants || [];
   pdpSelectedVariantIdx = -1;
+  pdpActiveColors = parsed.colors || [];
+  pdpSelectedColorIdx = -1;
+  pdpShippingMeta = {
+    weight_kg: parsed.weight_kg || 0.5,
+    bulky_tier: parsed.bulky_tier || 'standard'
+  };
 
-  if (!pdpActiveVariants.length) {
+  if (!pdpActiveColors.length && !pdpActiveVariants.length) {
     box.classList.add('hidden');
     box.innerHTML = '';
     return parsed.cleanDesc;
   }
 
-  const groupLabel = parsed.groupLabel || 'Options';
+  const groupLabel = parsed.groupLabel || 'Size / Option';
   box.classList.remove('hidden');
-  box.innerHTML = `
-    <div style="font-size:0.78rem;font-weight:700;color:var(--text-secondary);margin-bottom:0.4rem;">${escapeHtml(groupLabel)}</div>
-    <div style="display:flex;flex-wrap:wrap;gap:0.45rem;">
-      ${pdpActiveVariants.map((v, i) => `
-        <button type="button" class="pdp-var-chip secondary sm" onclick="selectPdpVariant(${i})" style="display:inline-flex;align-items:center;gap:0.35rem;border:1.5px solid var(--border);background:#fff;padding:0.35rem 0.65rem;border-radius:6px;">
-          <span>${escapeHtml(v.name)}</span>
-          <span style="color:var(--primary-dark);font-weight:700;">${formatPeso(v.price)}</span>
-          ${Number(v.stock ?? 0) <= 0 ? '<span style="color:var(--danger);font-size:0.7rem;">(Out)</span>' : ''}
-        </button>
-      `).join('')}
+
+  const colorHtml = pdpActiveColors.length ? `
+    <div style="margin-bottom:0.75rem;">
+      <div style="font-size:0.78rem;font-weight:700;color:var(--text-secondary);margin-bottom:0.4rem;">Color</div>
+      <div style="display:flex;flex-wrap:wrap;gap:0.45rem;">
+        ${pdpActiveColors.map((c, i) => `
+          <button type="button" class="pdp-color-chip secondary sm" onclick="selectPdpColor(${i})" style="display:inline-flex;align-items:center;gap:0.35rem;border:1.5px solid var(--border);background:#fff;padding:0.38rem 0.78rem;border-radius:6px;">
+            <span>${escapeHtml(c)}</span>
+          </button>
+        `).join('')}
+      </div>
     </div>
-  `;
+  ` : '';
+
+  const variantsHtml = pdpActiveVariants.length ? `
+    <div>
+      <div style="font-size:0.78rem;font-weight:700;color:var(--text-secondary);margin-bottom:0.4rem;">${escapeHtml(groupLabel)}</div>
+      <div style="display:flex;flex-wrap:wrap;gap:0.45rem;">
+        ${pdpActiveVariants.map((v, i) => `
+          <button type="button" class="pdp-var-chip secondary sm" onclick="selectPdpVariant(${i})" style="display:inline-flex;align-items:center;gap:0.35rem;border:1.5px solid var(--border);background:#fff;padding:0.38rem 0.78rem;border-radius:6px;">
+            <span>${escapeHtml(v.name)}</span>
+            <span style="color:var(--primary-dark);font-weight:700;">${formatPeso(v.price)}</span>
+            ${Number(v.stock ?? 0) <= 0 ? '<span style="color:var(--danger);font-size:0.7rem;">(Out)</span>' : ''}
+          </button>
+        `).join('')}
+      </div>
+    </div>
+  ` : '';
+
+  box.innerHTML = colorHtml + variantsHtml;
   return parsed.cleanDesc;
 }
 
+export function getSelectedPdpShippingMeta() {
+  return { ...pdpShippingMeta };
+}
+
 export function getSelectedPdpVariantPayload() {
-  if (!pdpActiveVariants.length || pdpSelectedVariantIdx < 0) return null;
-  const v = pdpActiveVariants[pdpSelectedVariantIdx];
-  if (!v) return null;
+  const hasColors = pdpActiveColors.length > 0;
+  const hasVariants = pdpActiveVariants.length > 0;
+
+  if (hasColors && pdpSelectedColorIdx < 0) {
+    showToast('Please select a Color option first.', 'warning');
+    return { error: true };
+  }
+  if (hasVariants && pdpSelectedVariantIdx < 0) {
+    showToast('Please select a Size / Option first.', 'warning');
+    return { error: true };
+  }
+
+  if (!hasColors && !hasVariants) return null;
+
+  const chosenColor = hasColors ? pdpActiveColors[pdpSelectedColorIdx] : '';
+  const v = hasVariants ? pdpActiveVariants[pdpSelectedVariantIdx] : null;
+  const parts = [];
+  if (chosenColor) parts.push(chosenColor);
+  if (v?.name) parts.push(v.name);
+
   return {
-    variant_name: v.name,
-    price: Number(v.price),
-    cost_price: Number(v.cost_price ?? state.activePdpProduct?.cost_price ?? 0),
-    stock: Math.max(0, Number(v.stock ?? 0))
+    variant_name: parts.join(' • '),
+    price: v ? Number(v.price) : Number(state.activePdpProduct?.price || 0),
+    cost_price: v ? Number(v.cost_price ?? state.activePdpProduct?.cost_price ?? 0) : Number(state.activePdpProduct?.cost_price ?? 0),
+    stock: v ? Math.max(0, Number(v.stock ?? 0)) : Math.max(0, Number(state.activePdpProduct?.stock ?? 99)),
+    weight_kg: v?.weight_kg ? Number(v.weight_kg) : pdpShippingMeta.weight_kg,
+    bulky_tier: pdpShippingMeta.bulky_tier
   };
 }
 
@@ -160,12 +222,12 @@ export function openExpandedProduct(productId) {
   const isFree = prod.is_free_shipping === true;
   const shipFee = isFree ? 0 : Number(prod.shipping_fee || 0);
   const shipPill = document.getElementById('pdp-ship-pill');
-  shipPill.textContent = isFree ? 'Free Delivery' : (shipFee > 0 ? `Shipping: ${formatPeso(shipFee)}` : 'Barangay Delivery Rate');
+  shipPill.textContent = isFree ? 'Free Delivery' : (shipFee > 0 ? `Shipping: ${formatPeso(shipFee)}` : 'Zone & Weight Delivery Rate');
   shipPill.className = `badge ${isFree ? 'ship-free' : 'ship-paid'}`;
 
   document.getElementById('pdp-shipping-detail').textContent = isFree
     ? '₱0.00 (Free Standard Delivery)'
-    : (shipFee > 0 ? `${formatPeso(shipFee)} Base Item Shipping` : 'Standard Barangay Delivery Rate');
+    : (shipFee > 0 ? `${formatPeso(shipFee)} Base Item Shipping` : 'Calculated by Delivery Zone & Weight');
   document.getElementById('pdp-area-detail').textContent = `Coverage: ${prod.delivery_area || seller?.location || 'All Areas'}`;
 
   const brgyRates = Array.isArray(seller?.barangay_rates) ? seller.barangay_rates : [];
@@ -206,7 +268,7 @@ export function openExpandedProduct(productId) {
   document.getElementById('pdp-spec-category').textContent = prod.category || 'General';
   document.getElementById('pdp-spec-stock').textContent = `${stockNum} available`;
   document.getElementById('pdp-spec-area').textContent = prod.delivery_area || seller?.location || 'All Areas';
-  document.getElementById('pdp-spec-shipping').textContent = isFree ? 'Free Delivery' : (shipFee > 0 ? formatPeso(shipFee) : 'Barangay Rate');
+  document.getElementById('pdp-spec-shipping').textContent = isFree ? 'Free Delivery' : (shipFee > 0 ? formatPeso(shipFee) : 'Zone & Weight Rate');
 
   const descEl = document.getElementById('pdp-description');
   descEl.style.whiteSpace = 'pre-line';
@@ -245,7 +307,7 @@ export function selectPdpThumb(el, src) {
 export function adjustPdpQty(delta) {
   if (!state.activePdpProduct) return;
   const input = document.getElementById('pdp-qty');
-  const activeVar = getSelectedPdpVariantPayload();
+  const activeVar = pdpSelectedVariantIdx >= 0 ? pdpActiveVariants[pdpSelectedVariantIdx] : null;
   const maxStock = Math.max(1, Number(activeVar ? activeVar.stock : (state.activePdpProduct.stock ?? 99)));
   let next = (parseInt(input.value, 10) || 1) + delta;
   if (next < 1) next = 1;
@@ -256,7 +318,7 @@ export function adjustPdpQty(delta) {
 export function clampPdpQty() {
   if (!state.activePdpProduct) return;
   const input = document.getElementById('pdp-qty');
-  const activeVar = getSelectedPdpVariantPayload();
+  const activeVar = pdpSelectedVariantIdx >= 0 ? pdpActiveVariants[pdpSelectedVariantIdx] : null;
   const maxStock = Math.max(1, Number(activeVar ? activeVar.stock : (state.activePdpProduct.stock ?? 99)));
   let val = parseInt(input.value, 10) || 1;
   if (val < 1) val = 1;
@@ -345,6 +407,7 @@ Object.assign(window, {
   filterByPdpCategory,
   filterByPdpShop,
   openChatFromPdp,
+  selectPdpColor,
   selectPdpVariant,
   setReviewStarFilter
 });
