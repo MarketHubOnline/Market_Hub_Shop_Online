@@ -1,4 +1,4 @@
-const CACHE_NAME = 'markethub-v8-20261207_2';
+const CACHE_NAME = 'markethub-v9-20261207_3';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
