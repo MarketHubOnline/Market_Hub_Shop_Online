@@ -1,4 +1,4 @@
-const CACHE_NAME = 'markethub-v5-20261205_01';
+const CACHE_NAME = 'markethub-v6-20261207_01';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
@@ -49,7 +49,7 @@ self.addEventListener('fetch', (event) => {
           return (
             (await caches.match(event.request)) ||
             (await caches.match('./index.html')) ||
-            (await caches.match('./index_3.html')) ||
+            (await caches.match('./rider.html')) ||
             Response.error()
           );
         })
