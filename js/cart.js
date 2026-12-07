@@ -1,8 +1,16 @@
 // =========================================================
-// SHOPPING CART, SHOPEE-STYLE GROUPED CHECKOUT, MULTI-ADDRESS & AUTO-VOUCHERS
+// SHOPPING CART, GROUPED CHECKOUT, DELIVERY ZONES, WEIGHT & VOUCHERS
 // =========================================================
-import { supabaseClient, state, PLACEHOLDER_IMG } from './config.js';
-import { escapeHtml, formatPeso, getProductImages, showToast } from './utils.js';
+import {
+  supabaseClient,
+  state,
+  PLACEHOLDER_IMG,
+  WEIGHT_FREE_LIMIT_KG,
+  WEIGHT_EXTRA_FEE_PER_KG,
+  BULKY_SURCHARGES,
+  getDeliveryZoneById
+} from './config.js';
+import { escapeHtml, formatPeso, getProductImages, parseProductVariantsFromDesc, showToast } from './utils.js';
 import { renderCheckoutQrSellers } from './checkout.js';
 import { getSelectedPdpVariantPayload } from './productDetail.js';
 import {
@@ -83,7 +91,6 @@ export function loadCartForCurrentUser() {
     if (state.currentUser?.id) {
       const userKey = `markethub_cart_${state.currentUser.id}`;
 
-      // Auto-migrate legacy 'markethub_cart' key kung meron pa
       const legacyRaw = localStorage.getItem('markethub_cart');
       if (legacyRaw) {
         localStorage.setItem(userKey, legacyRaw);
@@ -137,16 +144,28 @@ export function updateCartBadge() {
 }
 
 export function addToCartById(productId, qty = 1, variantOverride = null) {
-
   const prod = state.allProducts.find(p => String(p.id) === String(productId));
   if (!prod) return false;
   if (state.currentUser && prod.seller_id === state.currentUser.id) {
     showToast('You cannot buy your own listing.', 'warning');
     return false;
   }
+
+  const parsedMeta = parseProductVariantsFromDesc(prod.description || '');
+  const hasRequiredChoices = parsedMeta.colors.length > 0 || parsedMeta.variants.length > 0;
+  if (!variantOverride && hasRequiredChoices) {
+    showToast('Please select a Color or Size option first.', 'warning');
+    if (typeof window.openExpandedProduct === 'function') {
+      window.openExpandedProduct(productId);
+    }
+    return false;
+  }
+
   const vName = variantOverride?.variant_name ? String(variantOverride.variant_name).trim() : '';
   const unitPrice = variantOverride ? Number(variantOverride.price) : Number(prod.price);
   const unitCost = variantOverride ? Number(variantOverride.cost_price ?? prod.cost_price ?? 0) : Number(prod.cost_price || 0);
+  const unitWeightKg = Math.max(0.1, Number(variantOverride?.weight_kg ?? parsedMeta.weight_kg ?? 0.5));
+  const bulkyTier = variantOverride?.bulky_tier || parsedMeta.bulky_tier || 'standard';
   const stock = variantOverride ? Number(variantOverride.stock ?? prod.stock ?? 99) : Number(prod.stock ?? 99);
   if (stock <= 0) {
     showToast('This item is out of stock.', 'error');
@@ -166,6 +185,8 @@ export function addToCartById(productId, qty = 1, variantOverride = null) {
     existing.variant_name = vName;
     existing.price = unitPrice;
     existing.cost_price = unitCost;
+    existing.weight_kg = unitWeightKg;
+    existing.bulky_tier = bulkyTier;
     existing.is_free_shipping = isFreeShip;
     existing.shipping_fee = isFreeShip ? 0 : Number(prod.shipping_fee || 0);
   } else {
@@ -178,6 +199,8 @@ export function addToCartById(productId, qty = 1, variantOverride = null) {
       title: displayTitle,
       price: unitPrice,
       cost_price: unitCost,
+      weight_kg: unitWeightKg,
+      bulky_tier: bulkyTier,
       is_free_shipping: isFreeShip,
       shipping_fee: isFreeShip ? 0 : Number(prod.shipping_fee || 0),
       image_url: getProductImages(prod)[0],
@@ -193,6 +216,7 @@ export function addFromPdpToCart() {
   if (!state.activePdpProduct) return;
   const qty = parseInt(document.getElementById('pdp-qty').value, 10) || 1;
   const v = getSelectedPdpVariantPayload();
+  if (v?.error) return;
   addToCartById(state.activePdpProduct.id, qty, v);
 }
 
@@ -207,6 +231,7 @@ export function buyNowFromPdp() {
   if (!state.activePdpProduct) return;
   const qty = parseInt(document.getElementById('pdp-qty').value, 10) || 1;
   const v = getSelectedPdpVariantPayload();
+  if (v?.error) return;
   const added = addToCartById(state.activePdpProduct.id, qty, v);
   if (!added) return;
   if (!ensureShopReadyForBuyer(true)) return;
@@ -243,6 +268,7 @@ export function syncCheckoutAddressFromProfile() {
   const bEl = document.getElementById('checkout-barangay');
   const aEl = document.getElementById('checkout-address');
   const lEl = document.getElementById('checkout-address-label');
+  const zEl = document.getElementById('checkout-zone');
 
   const savedList = getUserSavedAddresses();
   const chosen = savedList.find(a => String(a.id) === String(selectedCheckoutAddressId))
@@ -255,12 +281,14 @@ export function syncCheckoutAddressFromProfile() {
     if (bEl) bEl.value = chosen.barangay || '';
     if (aEl) aEl.value = chosen.address || '';
     if (lEl) lEl.value = chosen.label || 'Home';
+    if (zEl) zEl.value = chosen.zone_id || 'zone1';
   } else if (state.currentProfile) {
     if (nEl && !nEl.value && state.currentProfile.full_name) nEl.value = state.currentProfile.full_name;
     if (pEl && !pEl.value && state.currentProfile.phone) pEl.value = state.currentProfile.phone;
     if (bEl && !bEl.value && state.currentProfile.default_barangay) bEl.value = state.currentProfile.default_barangay;
     if (aEl && !aEl.value && state.currentProfile.default_address) aEl.value = state.currentProfile.default_address;
     if (lEl && !lEl.value) lEl.value = 'Home';
+    if (zEl && !zEl.value) zEl.value = 'zone1';
   }
 
   renderCheckoutSavedAddressesPicker();
@@ -284,6 +312,7 @@ export function renderCheckoutSavedAddressesPicker() {
     <div style="display:flex;flex-direction:column;gap:0.4rem;margin-bottom:0.75rem;">
       ${list.map(a => {
         const isSelected = String(selectedCheckoutAddressId) === String(a.id);
+        const zone = getDeliveryZoneById(a.zone_id || 'zone1');
         return `
           <div
             onclick="selectCheckoutSavedAddress('${escapeHtml(a.id)}')"
@@ -293,6 +322,7 @@ export function renderCheckoutSavedAddressesPicker() {
               <span class="badge ${a.label === 'Office' ? 'ship-paid' : 'seller'}" style="font-size:0.65rem;">${getAddressLabelIcon(a.label)} ${escapeHtml(a.label || 'Home')}</span>
               <strong>${escapeHtml(a.recipient_name)}</strong> (${escapeHtml(a.phone)})
               <div style="color:var(--text-secondary);margin-top:0.15rem;">📍 ${escapeHtml(a.barangay)} — ${escapeHtml(a.address)}</div>
+              <div style="font-size:0.7rem;color:var(--primary-dark);">${escapeHtml(zone.label)}</div>
             </div>
             <span style="font-size:0.74rem;font-weight:700;color:${isSelected ? 'var(--primary-dark)' : 'var(--muted)'};flex-shrink:0;">
               ${isSelected ? '✓ Selected' : 'Use'}
@@ -315,12 +345,14 @@ export function selectCheckoutSavedAddress(addrId) {
   const bEl = document.getElementById('checkout-barangay');
   const aEl = document.getElementById('checkout-address');
   const lEl = document.getElementById('checkout-address-label');
+  const zEl = document.getElementById('checkout-zone');
 
   if (nEl) nEl.value = chosen.recipient_name || '';
   if (pEl) pEl.value = chosen.phone || '';
   if (bEl) bEl.value = chosen.barangay || '';
   if (aEl) aEl.value = chosen.address || '';
   if (lEl) lEl.value = chosen.label || 'Home';
+  if (zEl) zEl.value = chosen.zone_id || 'zone1';
 
   renderCheckoutSavedAddressesPicker();
   refreshCheckoutAddressCard();
@@ -334,6 +366,8 @@ export function refreshCheckoutAddressCard() {
   const brgyVal = document.getElementById('checkout-barangay')?.value.trim() || '';
   const addrVal = document.getElementById('checkout-address')?.value.trim() || '';
   const labelVal = document.getElementById('checkout-address-label')?.value || 'Home';
+  const zoneId = document.getElementById('checkout-zone')?.value || 'zone1';
+  const zone = getDeliveryZoneById(zoneId);
 
   const dispRow = document.getElementById('checkout-address-display');
   const editBox = document.getElementById('checkout-address-edit-box');
@@ -345,7 +379,7 @@ export function refreshCheckoutAddressCard() {
 
   if (isComplete) {
     if (namePhoneEl) namePhoneEl.textContent = `${nameVal} (${phoneVal})`;
-    if (fullAddrEl) fullAddrEl.textContent = `${brgyVal}, ${addrVal}`;
+    if (fullAddrEl) fullAddrEl.textContent = `${brgyVal}, ${addrVal} • ${zone.label}`;
     if (labelBadgeEl) {
       labelBadgeEl.textContent = `${getAddressLabelIcon(labelVal)} ${labelVal}`;
       labelBadgeEl.className = `badge ${labelVal === 'Office' ? 'ship-paid' : 'seller'}`;
@@ -379,6 +413,7 @@ export async function saveCheckoutAddressToProfile() {
   const phoneVal = document.getElementById('checkout-phone')?.value.trim() || '';
   const brgyVal = document.getElementById('checkout-barangay')?.value.trim() || '';
   const addrVal = document.getElementById('checkout-address')?.value.trim() || '';
+  const zoneVal = document.getElementById('checkout-zone')?.value || 'zone1';
 
   if (!nameVal || !phoneVal || !brgyVal || !addrVal) {
     return showToast('Please fill in Name, Phone, Barangay, and Address.', 'warning');
@@ -397,7 +432,8 @@ export async function saveCheckoutAddressToProfile() {
       recipient_name: nameVal,
       phone: phoneVal,
       barangay: brgyVal,
-      address: addrVal
+      address: addrVal,
+      zone_id: zoneVal
     };
     selectedCheckoutAddressId = list[existingIdx].id;
   } else {
@@ -409,6 +445,7 @@ export async function saveCheckoutAddressToProfile() {
       phone: phoneVal,
       barangay: brgyVal,
       address: addrVal,
+      zone_id: zoneVal,
       is_default: list.length === 0
     });
     selectedCheckoutAddressId = newId;
@@ -729,6 +766,7 @@ export function renderCartModal() {
   checkoutSec?.classList.remove('hidden');
 
   const brgy = document.getElementById('checkout-barangay')?.value || '';
+  const zoneId = document.getElementById('checkout-zone')?.value || 'zone1';
   const grouped = {};
   state.cart.forEach((item, globalIdx) => {
     (grouped[item.seller_id] ||= []).push({ ...item, globalIdx });
@@ -737,7 +775,8 @@ export function renderCartModal() {
   container.innerHTML = Object.entries(grouped).map(([sid, items]) => {
     const seller = state.allSellers.find(s => s.user_id === sid);
     const shopName = seller?.shop_name || items[0]?.shop_name || 'Verified Shop';
-    const shopShipFee = computeShippingForSellerGroup(sid, items, brgy);
+    const shipInfo = computeShippingBreakdownForSellerGroup(sid, items, brgy, zoneId);
+    const shopShipFee = shipInfo.buyerShipping;
     const shopItemsSub = items.reduce((s, i) => s + Number(i.price) * Number(i.qty), 0);
     const { itemDiscount, shipDiscount, appliedCodes } = computeShopVoucherSavings(sid, shopItemsSub, shopShipFee);
     const netShopShip = Math.max(0, shopShipFee - shipDiscount);
@@ -747,13 +786,14 @@ export function renderCartModal() {
     const rowsHtml = items.map(it => {
       const isFree = it.is_free_shipping === true;
       const lineSub = Number(it.price) * Number(it.qty);
+      const itemWt = Number(it.weight_kg || 0.5) * Number(it.qty || 1);
       return `
         <div style="display:flex;align-items:center;gap:0.75rem;padding:0.75rem 0;border-bottom:1px solid #f1f5f9;">
           <img src="${escapeHtml(it.image_url || PLACEHOLDER_IMG)}" alt="" style="width:54px;height:54px;object-fit:cover;border-radius:6px;border:1px solid var(--border);flex-shrink:0;" />
           <div style="flex:1;min-width:0;">
             <div style="font-weight:700;font-size:0.85rem;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(it.title)}</div>
             <div style="font-size:0.74rem;color:var(--muted);margin-top:0.15rem;">
-              Unit Price: <strong>${formatPeso(it.price)}</strong>
+              Unit Price: <strong>${formatPeso(it.price)}</strong> • Est. ${itemWt.toFixed(1)}kg
               ${isFree ? '<span class="badge ship-free" style="margin-left:0.35rem;font-size:0.65rem;">🚚 Free Shipping</span>' : ''}
             </div>
           </div>
@@ -774,7 +814,6 @@ export function renderCartModal() {
 
     return `
       <div style="background:#ffffff;border-radius:8px;padding:0.95rem 1.15rem;margin-bottom:0.75rem;box-shadow:0 1px 3px rgba(0,0,0,0.04);">
-        <!-- Shop Header -->
         <div style="display:flex;align-items:center;justify-content:space-between;padding-bottom:0.55rem;border-bottom:1px solid var(--border);">
           <div style="display:flex;align-items:center;gap:0.5rem;">
             <span class="pdp-mall-pill" style="font-size:0.65rem;">VERIFIED</span>
@@ -783,10 +822,8 @@ export function renderCartModal() {
           <button type="button" class="text-link-btn" style="font-size:0.76rem;text-decoration:none;" onclick="openDirectChat('${escapeHtml(sid)}', '${escapeHtml(shopName)}')">💬 Chat Now</button>
         </div>
 
-        <!-- Shop Items -->
         <div>${rowsHtml}</div>
 
-        <!-- Message for Seller + Shipping Option Row (Shopee Style) -->
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.85rem;padding:0.75rem 0;border-bottom:1px dashed var(--border);align-items:center;">
           <div style="display:flex;align-items:center;gap:0.45rem;">
             <span style="font-size:0.78rem;color:var(--text-secondary);white-space:nowrap;">Message:</span>
@@ -794,8 +831,10 @@ export function renderCartModal() {
           </div>
           <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.8rem;">
             <div>
-              <span style="color:var(--primary-dark);font-weight:700;">🚚 Standard Local Delivery</span>
-              <div style="font-size:0.7rem;color:var(--muted);">${brgy ? `To ${escapeHtml(brgy)}` : 'Barangay / Item rate'}</div>
+              <span style="color:var(--primary-dark);font-weight:700;">🚚 Zone &amp; Weight Delivery</span>
+              <div style="font-size:0.7rem;color:var(--muted);">
+                ${shipInfo.totalWeightKg.toFixed(1)}kg total${shipInfo.excessWeightFee > 0 ? ` (+${formatPeso(shipInfo.excessWeightFee)} heavy)` : ''}${shipInfo.bulkySurcharge > 0 ? ` (+${formatPeso(shipInfo.bulkySurcharge)} bulky)` : ''}
+              </div>
             </div>
             <strong style="color:var(--text);">${netShopShip === 0 ? '₱0.00 (FREE)' : formatPeso(netShopShip)}</strong>
           </div>
@@ -808,7 +847,6 @@ export function renderCartModal() {
           </div>
         ` : ''}
 
-        <!-- Shop Order Total -->
         <div style="display:flex;justify-content:flex-end;align-items:center;gap:0.65rem;padding-top:0.65rem;font-size:0.84rem;">
           <span style="color:var(--muted);">Order Total (${totalShopQty} item${totalShopQty > 1 ? 's' : ''}):</span>
           <strong style="font-size:1rem;color:var(--primary-dark);">${formatPeso(shopOrderTotal)}</strong>
@@ -838,23 +876,56 @@ export async function removeCartItem(idx) {
   renderCartModal();
 }
 
-export function computeShippingForSellerGroup(sellerId, items, barangayInput) {
-  const chargeableItems = items.filter(i => i.is_free_shipping !== true);
-  if (chargeableItems.length === 0) return 0;
-
+export function computeShippingBreakdownForSellerGroup(sellerId, items, barangayInput, zoneId = 'zone1') {
   const seller = state.allSellers.find(s => s.user_id === sellerId);
+  const zone = getDeliveryZoneById(zoneId);
   const cleanBrgy = (barangayInput || '').trim().toLowerCase();
+
+  let totalWeightKg = 0;
+  let bulkySurcharge = 0;
+  items.forEach(it => {
+    const qty = Math.max(1, Number(it.qty || 1));
+    totalWeightKg += Math.max(0.1, Number(it.weight_kg || 0.5)) * qty;
+    const tierFee = BULKY_SURCHARGES[it.bulky_tier || 'standard'] || 0;
+    if (tierFee > bulkySurcharge) bulkySurcharge = tierFee;
+  });
+
+  const excessKg = Math.max(0, totalWeightKg - WEIGHT_FREE_LIMIT_KG);
+  const excessWeightFee = excessKg > 0 ? Math.ceil(excessKg) * WEIGHT_EXTRA_FEE_PER_KG : 0;
+
+  let sellerRate = 0;
   if (cleanBrgy && Array.isArray(seller?.barangay_rates)) {
     const match = seller.barangay_rates.find(r => (r.name || '').trim().toLowerCase() === cleanBrgy);
-    if (match) return Number(match.fee || 0);
+    if (match) sellerRate = Number(match.fee || 0);
   }
-  const itemMaxShip = Math.max(...chargeableItems.map(i => Number(i.shipping_fee || 0)));
-  if (itemMaxShip > 0) return itemMaxShip;
-  return Number(seller?.default_shipping_fee || 0);
+  if (sellerRate <= 0) {
+    const itemMaxShip = Math.max(0, ...items.map(i => Number(i.shipping_fee || 0)));
+    sellerRate = itemMaxShip > 0 ? itemMaxShip : Number(seller?.default_shipping_fee || 0);
+  }
+
+  const zoneBase = Math.max(Number(zone.baseFee || 40), sellerRate);
+  const riderFairFare = zoneBase + excessWeightFee + bulkySurcharge;
+
+  const chargeableItems = items.filter(i => i.is_free_shipping !== true);
+  const buyerShipping = chargeableItems.length === 0 ? 0 : riderFairFare;
+
+  return {
+    buyerShipping,
+    riderFairFare,
+    totalWeightKg: Number(totalWeightKg.toFixed(2)),
+    excessWeightFee,
+    bulkySurcharge,
+    zoneLabel: zone.label
+  };
+}
+
+export function computeShippingForSellerGroup(sellerId, items, barangayInput, zoneId = 'zone1') {
+  return computeShippingBreakdownForSellerGroup(sellerId, items, barangayInput, zoneId).buyerShipping;
 }
 
 export function recalculateCartCheckoutTotals() {
   const brgy = document.getElementById('checkout-barangay')?.value || '';
+  const zoneId = document.getElementById('checkout-zone')?.value || 'zone1';
   const subtotal = state.cart.reduce((sum, i) => sum + (Number(i.price) * Number(i.qty)), 0);
 
   const grouped = {};
@@ -869,7 +940,7 @@ export function recalculateCartCheckoutTotals() {
 
   Object.entries(grouped).forEach(([sid, items]) => {
     const shopSub = items.reduce((s, i) => s + Number(i.price) * Number(i.qty), 0);
-    const fee = computeShippingForSellerGroup(sid, items, brgy);
+    const fee = computeShippingForSellerGroup(sid, items, brgy, zoneId);
     shippingTotal += fee;
 
     const { itemDiscount, shipDiscount } = computeShopVoucherSavings(sid, shopSub, fee);
@@ -877,7 +948,6 @@ export function recalculateCartCheckoutTotals() {
     shippingDiscountTotal += shipDiscount;
   });
 
-  // Clean up any vouchers for sellers no longer in cart
   const map = getAppliedVoucherMap();
   Object.keys(map).forEach(sid => {
     if (!grouped[sid]) delete map[sid];
