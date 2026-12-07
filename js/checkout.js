@@ -1,9 +1,15 @@
 // =========================================================
-// MULTI-SELLER CHECKOUT, PER-SHOP VOUCHERS (DISCOUNT + FREE SHIP), COD & QR PAYMENT
+// MULTI-SELLER CHECKOUT, PER-SHOP VOUCHERS, ZONE & WEIGHT FARES
 // =========================================================
 import { supabaseClient, getSellerCommissionRate, state } from './config.js';
 import { escapeHtml, formatPeso, adjustOrderStock, showToast } from './utils.js';
-import { saveCartToStorage, closeCartModal, computeShippingForSellerGroup, toggleCheckoutAddressEdit, ensureShopReadyForBuyer } from './cart.js';
+import {
+  saveCartToStorage,
+  closeCartModal,
+  computeShippingBreakdownForSellerGroup,
+  toggleCheckoutAddressEdit,
+  ensureShopReadyForBuyer
+} from './cart.js';
 import { loadMarketplaceData } from './marketplace.js';
 import { switchView } from './navigation.js';
 import { createNotification } from './chat.js';
@@ -55,6 +61,7 @@ export async function placeOrder() {
   const recipientPhone = document.getElementById('checkout-phone')?.value.trim() || '';
   const barangay = document.getElementById('checkout-barangay')?.value.trim() || '';
   const address = document.getElementById('checkout-address')?.value.trim() || '';
+  const zoneId = document.getElementById('checkout-zone')?.value || 'zone1';
   const qrRef = document.getElementById('checkout-qr-ref')?.value.trim() || '';
 
   if (!recipientName || !recipientPhone || !barangay || !address) {
@@ -88,7 +95,6 @@ export async function placeOrder() {
       grouped[item.seller_id].push(item);
     });
 
-    // Collect all applied per-shop voucher IDs and verify fresh state from DB
     const voucherMap = state.appliedCheckoutVouchers || {};
     const voucherIds = [];
     Object.values(voucherMap).forEach(entry => {
@@ -111,7 +117,8 @@ export async function placeOrder() {
 
     for (const [sellerId, items] of Object.entries(grouped)) {
       const rawSubtotal = items.reduce((s, i) => s + Number(i.price) * Number(i.qty), 0);
-      const rawShippingFee = computeShippingForSellerGroup(sellerId, items, barangay);
+      const shipInfo = computeShippingBreakdownForSellerGroup(sellerId, items, barangay, zoneId);
+      const rawShippingFee = shipInfo.buyerShipping;
       const notes = shopNotesMap[sellerId] || '';
 
       const shopVoucherEntry = voucherMap[sellerId] || {};
@@ -165,13 +172,16 @@ export async function placeOrder() {
       const sellerNet = Number((totalAmount - adminCommission).toFixed(2));
       const shopName = items[0]?.shop_name || 'Seller Shop';
 
+      const weightZoneTag = `[Weight: ${shipInfo.totalWeightKg}kg | Fair Rider Fare: ${formatPeso(shipInfo.riderFairFare)}]`;
+      const combinedNotes = [notes, weightZoneTag, ...voucherNoteTags].filter(Boolean).join(' ').trim();
+
       const orderPayload = {
         buyer_id: state.currentUser.id,
         buyer_name: recipientName,
         buyer_phone: recipientPhone,
         delivery_barangay: barangay,
         delivery_address: `[${addressLabel}] ${barangay} — ${address}`,
-        delivery_notes: voucherNoteTags.length ? `${notes} ${voucherNoteTags.join(' ')}`.trim() : notes,
+        delivery_notes: combinedNotes,
         seller_id: sellerId,
         shop_name: shopName,
         items: items,
@@ -207,7 +217,7 @@ export async function placeOrder() {
       await createNotification(
         sellerId,
         'New Customer Order Received',
-        `${recipientName} ordered ${items.length} item(s) totaling ${formatPeso(totalAmount)} (${state.selectedPaymentMethod})${usedCodesStr ? ` using voucher(s): ${usedCodesStr}` : ''}.`
+        `${recipientName} ordered ${items.length} item(s) (${shipInfo.totalWeightKg}kg) totaling ${formatPeso(totalAmount)} (${state.selectedPaymentMethod})${usedCodesStr ? ` using voucher(s): ${usedCodesStr}` : ''}.`
       );
     }
 
