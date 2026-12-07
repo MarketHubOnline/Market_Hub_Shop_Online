@@ -99,17 +99,22 @@ export async function loadAdminDashboard() {
         const isPending = st === 'pending';
         const isApproved = st === 'approved';
         const isSuspended = st === 'suspended';
+        const isTermReq = st === 'termination_requested';
+        const badgeCls = isTermReq ? 'status-rejected' : `status-${escapeHtml(st)}`;
         return `
           <tr>
             <td><strong>${escapeHtml(r.full_name)}</strong></td>
             <td>${escapeHtml(r.phone || '')} • ${escapeHtml(r.vehicle_type || 'Motorcycle')} ${r.plate_number ? `(${escapeHtml(r.plate_number)})` : ''}</td>
             <td>${escapeHtml(r.service_area || 'All Areas')}</td>
-            <td><span class="badge status-${escapeHtml(st)}">${escapeHtml(st.toUpperCase())}</span></td>
+            <td><span class="badge ${badgeCls}">${escapeHtml(st.replace(/_/g, ' ').toUpperCase())}</span></td>
             <td>
               <div style="display:flex;gap:0.35rem;flex-wrap:wrap;">
-                ${!isApproved ? `<button class="success-btn sm" onclick="updateRiderApproval('${escapeHtml(r.id)}', '${escapeHtml(r.user_id)}', 'approved')">${isSuspended ? '✓ Reactivate' : '✓ Approve'}</button>` : ''}
+                ${!isApproved && !isTermReq ? `<button class="success-btn sm" onclick="updateRiderApproval('${escapeHtml(r.id)}', '${escapeHtml(r.user_id)}', 'approved')">${isSuspended ? '✓ Reactivate' : '✓ Approve'}</button>` : ''}
                 ${isPending ? `<button class="danger-outline sm" onclick="updateRiderApproval('${escapeHtml(r.id)}', '${escapeHtml(r.user_id)}', 'rejected')">✕ Reject</button>` : ''}
                 ${isApproved ? `<button class="secondary sm" style="border-color:#f59e0b;color:#b45309;" onclick="updateRiderApproval('${escapeHtml(r.id)}', '${escapeHtml(r.user_id)}', 'suspended')">⏸ Suspend</button>` : ''}
+                <button class="danger-outline sm" style="background:#fef2f2;" data-encoded-rider="${encodeURIComponent(r.full_name || 'Rider')}" onclick="terminateAndDeleteRider('${escapeHtml(r.id)}', '${escapeHtml(r.user_id)}', decodeURIComponent(this.dataset.encodedRider))" title="Permanently terminate & remove rider account">
+                  🗑️ Terminate &amp; Delete
+                </button>
               </div>
             </td>
           </tr>
@@ -268,7 +273,35 @@ export async function updateRiderApproval(riderRowId, userId, status) {
   await loadAdminDashboard();
 }
 
+
+export async function terminateAndDeleteRider(riderRowId, userId, riderName) {
+  if (!confirm(`⚠️ TERMINATE RIDER "${riderName}"?\n\nThis will permanently remove their Rider account from the fleet (due to negative feedback or rider request). Continue?`)) {
+    return;
+  }
+
+  try {
+    const { error } = await supabaseClient
+      .from('riders')
+      .delete()
+      .eq('id', riderRowId);
+
+    if (error) throw error;
+
+    await createNotification(
+      userId,
+      'Rider Account Terminated',
+      `Your MarketHub Rider account (${riderName}) has been terminated and removed from the fleet.`
+    ).catch(() => {});
+
+    showToast(`Rider "${riderName}" has been terminated and removed!`);
+    await loadAdminDashboard();
+  } catch (err) {
+    showToast(err.message || 'Failed to terminate rider.', 'error');
+  }
+}
+
 Object.assign(window, {
+  terminateAndDeleteRider,
   updateRiderApproval,
   updateSellerApproval,
   toggleSellerCommissionExempt,
