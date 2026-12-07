@@ -1087,11 +1087,12 @@ export function renderVariantRowsUI(variants = [], groupLabel = '') {
   }
 
   container.innerHTML = variants.map((v, idx) => `
-    <div class="variant-row-item" style="display:grid;grid-template-columns:2fr 1fr 1fr 1fr auto;gap:0.4rem;align-items:center;background:#fff;padding:0.45rem;border:1px solid var(--border);border-radius:6px;">
-      <input type="text" class="var-name-inp" placeholder="Option (e.g. 1 Kilo / Size M)" value="${escapeHtml(v.name || '')}" />
+    <div class="variant-row-item" style="display:grid;grid-template-columns:1.8fr 1fr 1fr 0.9fr 0.9fr auto;gap:0.35rem;align-items:center;background:#fff;padding:0.45rem;border:1px solid var(--border);border-radius:6px;">
+      <input type="text" class="var-name-inp" placeholder="Size / Pack (e.g. M, XL, 1kg)" value="${escapeHtml(v.name || '')}" />
       <input type="number" class="var-price-inp" step="0.01" min="1" placeholder="Price ₱" value="${v.price ?? ''}" />
       <input type="number" class="var-cost-inp" step="0.01" min="0" placeholder="Cost ₱" value="${v.cost_price ?? 0}" />
       <input type="number" class="var-stock-inp" min="0" placeholder="Stock" value="${v.stock ?? 10}" />
+      <input type="number" class="var-weight-inp" step="0.1" min="0.1" placeholder="Kg" title="Shipping weight in kg (optional)" value="${v.weight_kg ?? ''}" />
       <button type="button" class="danger-outline sm" onclick="removeProductVariantRow(${idx})">✕</button>
     </div>
   `).join('');
@@ -1100,12 +1101,16 @@ export function renderVariantRowsUI(variants = [], groupLabel = '') {
 function collectVariantsFromUI() {
   const groupLabel = (document.getElementById('prod-variant-group')?.value || '').trim();
   const rows = Array.from(document.querySelectorAll('#prod-variants-rows .variant-row-item'));
-  const variants = rows.map(r => ({
-    name: r.querySelector('.var-name-inp')?.value.trim() || '',
-    price: Number(r.querySelector('.var-price-inp')?.value || 0),
-    cost_price: Number(r.querySelector('.var-cost-inp')?.value || 0),
-    stock: Math.max(0, parseInt(r.querySelector('.var-stock-inp')?.value, 10) || 0)
-  })).filter(v => v.name && v.price > 0);
+  const variants = rows.map(r => {
+    const wRaw = r.querySelector('.var-weight-inp')?.value;
+    return {
+      name: r.querySelector('.var-name-inp')?.value.trim() || '',
+      price: Number(r.querySelector('.var-price-inp')?.value || 0),
+      cost_price: Number(r.querySelector('.var-cost-inp')?.value || 0),
+      stock: Math.max(0, parseInt(r.querySelector('.var-stock-inp')?.value, 10) || 0),
+      weight_kg: wRaw ? Math.max(0.1, Number(wRaw)) : undefined
+    };
+  }).filter(v => v.name && v.price > 0);
   return { groupLabel, variants };
 }
 
@@ -1146,10 +1151,15 @@ export async function saveProduct(e) {
     shipping_fee: shipFeeVal,
     description: (() => {
       const { groupLabel, variants } = collectVariantsFromUI();
+      const rawColors = document.getElementById('prod-colors-input')?.value || '';
+      const colors = rawColors.split(',').map(c => c.trim()).filter(Boolean);
+      const weight_kg = Math.max(0.1, Number(document.getElementById('prod-weight-kg')?.value || 0.5));
+      const bulky_tier = document.getElementById('prod-bulky-tier')?.value || 'standard';
       return buildDescriptionWithVariants(
         document.getElementById('prod-desc')?.value.trim() || '',
         groupLabel,
-        variants
+        variants,
+        { colors, weight_kg, bulky_tier }
       );
     })(),
     image_url: validPhotos[0] || '',
@@ -1204,8 +1214,11 @@ export function editSellerProduct(productId) {
   setVal('prod-shipping-fee', isFree ? 0 : (prod.shipping_fee ?? 0));
   toggleProductShippingFeeInput();
 
-  const { cleanDesc, groupLabel, variants } = parseProductVariantsFromDesc(prod.description || '');
+  const { cleanDesc, groupLabel, variants, colors, weight_kg, bulky_tier } = parseProductVariantsFromDesc(prod.description || '');
   setVal('prod-desc', cleanDesc);
+  setVal('prod-colors-input', (colors || []).join(', '));
+  setVal('prod-weight-kg', weight_kg || 0.5);
+  setVal('prod-bulky-tier', bulky_tier || 'standard');
   renderVariantRowsUI(variants, groupLabel);
 
   const rawImgs = [];
@@ -1235,6 +1248,9 @@ export function resetProductForm() {
 
   setVal('edit-product-id', '');
   setVal('prod-cost-price', 0);
+  setVal('prod-weight-kg', 0.5);
+  setVal('prod-bulky-tier', 'standard');
+  setVal('prod-colors-input', '');
   setVal('prod-is-free-ship', 'false');
   toggleProductShippingFeeInput();
   state.productPhotoSlots = [null, null];
@@ -1317,6 +1333,33 @@ export async function deleteSellerProduct(productId) {
   }
 }
 
+
+export async function quickUpdateProductShippingMeta(productId, nextWeightKg, nextBulkyTier) {
+  const prod = state.allProducts.find(p => String(p.id) === String(productId));
+  if (!prod || !supabaseClient) return;
+
+  const parsed = parseProductVariantsFromDesc(prod.description || '');
+  const updatedDesc = buildDescriptionWithVariants(
+    parsed.cleanDesc,
+    parsed.groupLabel,
+    parsed.variants,
+    {
+      colors: parsed.colors,
+      weight_kg: Math.max(0.1, Number(nextWeightKg ?? parsed.weight_kg ?? 0.5)),
+      bulky_tier: nextBulkyTier || parsed.bulky_tier || 'standard'
+    }
+  );
+
+  const { error } = await supabaseClient
+    .from('products')
+    .update({ description: updatedDesc })
+    .eq('id', productId);
+
+  if (error) return showToast(error.message, 'error');
+  prod.description = updatedDesc;
+  showToast('Product shipping weight / bulky tier updated!');
+}
+
 export function renderSellerProductsTable() {
   const tbody = document.getElementById('seller-products-tbody');
   if (!tbody) return;
@@ -1362,9 +1405,20 @@ export function renderSellerProductsTable() {
         <td><strong>${formatPeso(price)}</strong></td>
         <td style="color:${netProfit >= 0 ? 'var(--primary-dark)' : 'var(--danger)'};font-weight:700;">${formatPeso(netProfit)}</td>
         <td>
-          <button type="button" class="sm ${isFree ? 'success-btn' : 'secondary'}" onclick="toggleProductFreeShipping('${escapeHtml(p.id)}')" title="Click to switch between Free Shipping and With Shipping Fee">
-            ${isFree ? '🚚 Free Shipping' : (Number(p.shipping_fee || 0) > 0 ? `📦 With Fee (${formatPeso(p.shipping_fee)})` : '📦 Barangay Rate')}
-          </button>
+          <div style="display:flex;flex-direction:column;gap:0.3rem;align-items:flex-start;">
+            <button type="button" class="sm ${isFree ? 'success-btn' : 'secondary'}" onclick="toggleProductFreeShipping('${escapeHtml(p.id)}')" title="Click to switch between Free Shipping and With Shipping Fee">
+              ${isFree ? '🚚 Free Shipping' : (Number(p.shipping_fee || 0) > 0 ? `📦 With Fee (${formatPeso(p.shipping_fee)})` : '📦 Zone Rate')}
+            </button>
+            <div style="display:flex;gap:0.25rem;align-items:center;">
+              <input type="number" step="0.1" min="0.1" value="${parseProductVariantsFromDesc(p.description || '').weight_kg}" onchange="quickUpdateProductShippingMeta('${escapeHtml(p.id)}', this.value, null)" title="Weight (kg)" style="width:54px;padding:0.18rem 0.3rem;font-size:0.72rem;" />
+              <span style="font-size:0.7rem;color:var(--muted);">kg</span>
+              <select onchange="quickUpdateProductShippingMeta('${escapeHtml(p.id)}', null, this.value)" title="Bulky Size" style="width:auto;padding:0.18rem 0.25rem;font-size:0.72rem;">
+                <option value="standard" ${parseProductVariantsFromDesc(p.description || '').bulky_tier === 'standard' ? 'selected' : ''}>Std</option>
+                <option value="medium" ${parseProductVariantsFromDesc(p.description || '').bulky_tier === 'medium' ? 'selected' : ''}>Bulky +₱25</option>
+                <option value="heavy" ${parseProductVariantsFromDesc(p.description || '').bulky_tier === 'heavy' ? 'selected' : ''}>Heavy +₱50</option>
+              </select>
+            </div>
+          </div>
         </td>
         <td>
           <div style="display:flex;align-items:center;gap:0.25rem;">
@@ -1662,6 +1716,7 @@ Object.assign(window, {
   adjustProductStock,
   setDirectProductStock,
   toggleProductFreeShipping,
+  quickUpdateProductShippingMeta,
   deleteSellerProduct,
   renderSellerProductsTable,
   addBarangayRate,
