@@ -1081,9 +1081,10 @@ export function downloadReceiptAsImage() {
   ctx.fillText(new Date(o.created_at).toLocaleString(), width / 2, y);
   y += 20;
 
-  drawDashLine(y);
-  y += 16;
+  y += 10;
 
+  // Reset text color to dark forest green after white header text
+  ctx.fillStyle = '#0f3d22';
   ctx.textAlign = 'left';
   ctx.font = 'bold 11px "Courier New", monospace';
   ctx.fillText(`SHOP: ${String(o.shop_name || 'Verified Seller').slice(0, 32)}`, pad, y);
@@ -1102,14 +1103,17 @@ export function downloadReceiptAsImage() {
   drawDashLine(y);
   y += 15;
 
-  // Items header
+  // Colored green items header bar
+  ctx.fillStyle = '#15803d';
+  ctx.fillRect(pad - 4, y - 12, contentW + 8, 18);
+  ctx.fillStyle = '#ffffff';
   ctx.font = 'bold 11px "Courier New", monospace';
+  ctx.textAlign = 'left';
   ctx.fillText('ITEM / QTY', pad, y);
   ctx.textAlign = 'right';
   ctx.fillText('AMOUNT', width - pad, y);
-  y += 10;
-  drawDashLine(y);
-  y += 15;
+  ctx.fillStyle = '#0f172a';
+  y += 18;
 
   ctx.font = '11px "Courier New", monospace';
   itemRows.forEach(row => {
