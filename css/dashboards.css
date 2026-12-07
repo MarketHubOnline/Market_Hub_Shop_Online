@@ -262,47 +262,78 @@
   flex-shrink: 0;
 }
 
-/* Printable Delivery Receipt */
+/* Colored Printable Delivery Receipt */
 .receipt-sheet {
   background: #ffffff;
-  border: 2px dashed #94a3b8;
-  border-radius: 8px;
-  padding: 1.25rem;
+  border: 2px dashed #16a34a;
+  border-radius: 10px;
+  padding: 1.15rem;
   color: #0f172a;
   font-size: 0.84rem;
   line-height: 1.45;
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
 }
 
 .receipt-header {
   text-align: center;
-  border-bottom: 2px solid #0f172a;
-  padding-bottom: 0.75rem;
-  margin-bottom: 0.75rem;
+  background: linear-gradient(135deg, #0f4c29 0%, #15803d 65%, #16a34a 100%);
+  color: #ffffff;
+  border-radius: 8px;
+  padding: 0.9rem 0.85rem;
+  margin-bottom: 0.85rem;
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
 }
 
 .receipt-grid-2 {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 0.75rem;
-  padding: 0.65rem;
-  background: #f8fafc;
-  border: 1px solid #cbd5e1;
-  border-radius: 6px;
-  margin-bottom: 0.75rem;
+  padding: 0.72rem;
+  background: #f0fdf4;
+  border: 1px solid #86efac;
+  border-radius: 8px;
+  margin-bottom: 0.8rem;
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
 }
 
 .receipt-table { width: 100%; border-collapse: collapse; margin: 0.6rem 0; }
-.receipt-table th, .receipt-table td { border-bottom: 1px dashed #cbd5e1; padding: 0.45rem 0.35rem; font-size: 0.82rem; }
+.receipt-table thead tr {
+  background: #15803d;
+  color: #ffffff;
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+.receipt-table th {
+  background: transparent;
+  color: #ffffff;
+  border-bottom: none;
+  padding: 0.5rem 0.45rem;
+  font-size: 0.76rem;
+}
+.receipt-table td {
+  border-bottom: 1px dashed #bbf7d0;
+  padding: 0.48rem 0.45rem;
+  font-size: 0.82rem;
+}
 
 .receipt-total-box {
-  background: #f1f5f9;
-  border: 1.5px solid #0f172a;
-  border-radius: 6px;
-  padding: 0.75rem;
+  background: #fff7ed;
+  border: 1.5px solid #fdba74;
+  border-radius: 8px;
+  padding: 0.8rem;
   margin-top: 0.75rem;
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
 }
 
 @media print {
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
   body * { visibility: hidden !important; }
   #receipt-modal, #receipt-modal * { visibility: visible !important; }
   #receipt-modal {
