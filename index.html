@@ -574,7 +574,7 @@
               <div>
                 <label class="field-label">Package Bulky Tier</label>
                 <select id="prod-bulky-tier">
-                  <option value="standard">📦 Standard (≤3kg Base Fare)</option>
+                  <option value="standard">📦 Standard (Within Weight Limit)</option>
                   <option value="medium">🧺 Medium / Bulky (+₱25)</option>
                   <option value="heavy">🪨 Heavy / Sack (+₱50)</option>
                 </select>
@@ -586,9 +586,26 @@
                 💡 <strong>Profit Calculator:</strong>
                 Price <strong id="prev-sell-price">₱0.00</strong>
                 − Capital Cost (<strong id="prev-cost-price">₱0.00</strong>)
-                − 10% Admin Fee (<strong id="prev-comm-fee">₱0.00</strong>)
+                − <span id="prev-comm-label">10% Admin Fee</span> (<strong id="prev-comm-fee">₱0.00</strong>)
               </span>
               <span>Net Profit / Unit: <strong id="prev-net-unit" style="font-size:0.95rem;color:var(--primary-dark);">₱0.00</strong></span>
+            </div>
+
+            <div style="margin-top:0.65rem;padding:0.75rem 0.9rem;background:#fffbeb;border:1px solid #fde68a;border-radius:8px;font-size:0.8rem;">
+              <div class="row-between" style="gap:0.5rem;flex-wrap:wrap;margin-bottom:0.45rem;">
+                <strong style="color:#92400e;">🏷️ Suggested Selling Price Helper (Tap to Apply)</strong>
+                <span style="color:#78350f;">Break-Even (0 Profit): <strong id="sugg-breakeven">₱0.00</strong></span>
+              </div>
+              <div style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center;">
+                <button type="button" class="secondary sm" onclick="applySuggestedPrice(0.20)">+20% Profit: <strong id="sugg-price-20">₱0.00</strong></button>
+                <button type="button" class="secondary sm" onclick="applySuggestedPrice(0.30)">+30% Profit: <strong id="sugg-price-30">₱0.00</strong></button>
+                <button type="button" class="secondary sm" onclick="applySuggestedPrice(0.50)">+50% Profit: <strong id="sugg-price-50">₱0.00</strong></button>
+                <div style="display:inline-flex;align-items:center;gap:0.35rem;margin-left:auto;">
+                  <span style="color:#78350f;font-weight:600;">Target Profit (₱):</span>
+                  <input type="number" id="prod-target-profit" min="0" step="1" placeholder="e.g. 25" oninput="updateProductProfitPreview()" style="width:78px;padding:0.25rem 0.45rem;font-size:0.8rem;" />
+                  <button type="button" class="shop-cta sm" onclick="applyTargetProfitPrice()">Use <span id="sugg-target-price">₱0.00</span></button>
+                </div>
+              </div>
             </div>
 
             <div style="margin-top:0.85rem;padding:0.85rem;border:1px dashed var(--border);border-radius:8px;background:#fafdfb;">
@@ -922,6 +939,14 @@
                   <div>
                     <label class="field-label">Default Fallback Delivery Fee (₱)</label>
                     <input type="number" id="ship-default-fee" step="0.01" min="0" value="50" />
+                  </div>
+                  <div>
+                    <label class="field-label">Standard Weight Limit (kg) — e.g. 5kg</label>
+                    <input type="number" id="ship-weight-limit" step="0.5" min="0.5" value="5" placeholder="5" />
+                  </div>
+                  <div>
+                    <label class="field-label">Extra Fee per Additional kg (₱)</label>
+                    <input type="number" id="ship-extra-kg-fee" step="1" min="0" value="10" placeholder="10" />
                   </div>
                 </div>
                 <div style="margin-top:0.75rem;">
@@ -1774,7 +1799,7 @@
   <div id="toast-container" class="toast-container"></div>
 
 <!-- Modular ES6 Entry Point -->
-  <script type="module" src="js/chat.js?v=20261207_02"></script>
+  <script type="module" src="js/chat.js?v=20261207_03"></script>
   <script>
     if ('serviceWorker' in navigator) {
       let swRefreshing = false;
