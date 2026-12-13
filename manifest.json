@@ -1,7 +1,7 @@
 {
-  "name": "MarketHub — Fresh Local Market & Gadgets",
+  "name": "MarketHub — Fresh Gulay, Palengke & Groceries",
   "short_name": "MarketHub",
-  "description": "Fresh local vegetables, farm produce, smartphones, and everyday gadgets with transparent barangay delivery rates.",
+  "description": "Fresh local vegetables, farm produce, frozen food, and everyday groceries with transparent barangay delivery rates.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
