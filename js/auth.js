@@ -11,7 +11,8 @@ import {
   renderNotifications,
   updateChatBadge,
   initRealtimeNotifications,
-  stopRealtimeNotifications
+  stopRealtimeNotifications,
+  unsubscribeFromWebPush
 } from './chat.js';
 import { switchView } from './navigation.js';
 
@@ -106,6 +107,7 @@ function clearSupabaseAuthStorage() {
 
 export async function signOut() {
   stopRealtimeNotifications();
+  await unsubscribeFromWebPush();
 
   if (supabaseClient) {
     await supabaseClient.auth.signOut({ scope: 'global' }).catch(() => {});
