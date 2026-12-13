@@ -5,6 +5,7 @@ import { supabaseClient, state } from './config.js';
 import { escapeHtml, formatPeso, getProductImages, uploadCompressedImageToBucket, adjustOrderStock, showToast } from './utils.js';
 import { loadMarketplaceData } from './marketplace.js';
 import { updateAuthUI } from './auth.js';
+import { createNotification, requestMobileNotifPermission } from './chat.js';
 
 let tempProfileAvatarUrl = '';
 const DELETABLE_ORDER_STATUSES = ['delivered', 'cancelled'];
@@ -94,7 +95,6 @@ export async function persistUserAddresses(list) {
       .update(baseUpdates)
       .eq('id', state.currentUser.id);
 
-    // Try syncing saved_addresses jsonb column if present in Supabase
     await supabaseClient
       .from('profiles')
       .update({ saved_addresses: normalized })
@@ -171,7 +171,6 @@ export function populateAccountProfileForm() {
   tempProfileAvatarUrl = prof.avatar_url || '';
   refreshProfileAvatarUI(fullName);
 
-  // Pre-fill new address form recipient/phone if blank
   const addrNameEl = document.getElementById('addr-book-name');
   const addrPhoneEl = document.getElementById('addr-book-phone');
   if (addrNameEl && !addrNameEl.value) addrNameEl.value = fullName;
@@ -507,21 +506,20 @@ export function renderMeHubStats() {
     rolePill.textContent = state.currentSellerRecord?.status === 'approved' ? 'SELLER' : role;
   }
 
-  // Review / Notification Banner
   const pushBanner = document.getElementById('me-review-push-banner');
   const pushText = document.getElementById('me-review-push-text');
   const pushBtn = document.getElementById('me-review-push-action');
   if (pushBanner && pushText && pushBtn) {
-    if (toRate > 0) {
+    if ('Notification' in window && Notification.permission === 'default') {
+      pushBanner.classList.remove('hidden');
+      pushText.textContent = 'Allow notifications to get instant CP alerts for orders, delivery status, chat & shop vouchers.';
+      pushBtn.textContent = 'Allow';
+      pushBtn.dataset.mode = 'notif';
+    } else if (toRate > 0) {
       pushBanner.classList.remove('hidden');
       pushText.textContent = `You have ${toRate} delivered order${toRate > 1 ? 's' : ''} waiting for a product review!`;
       pushBtn.textContent = '⭐ Rate Now';
       pushBtn.dataset.mode = 'rate';
-    } else if ('Notification' in window && Notification.permission === 'default') {
-      pushBanner.classList.remove('hidden');
-      pushText.textContent = 'Allow notifications to get instant alerts on your order status and product reviews.';
-      pushBtn.textContent = 'Allow';
-      pushBtn.dataset.mode = 'notif';
     } else {
       pushBanner.classList.add('hidden');
     }
@@ -533,11 +531,8 @@ export async function handleMeNotifBannerAction() {
   const mode = btn?.dataset?.mode || 'rate';
   if (mode === 'rate') {
     filterBuyerOrdersByStage('to-rate');
-  } else if ('Notification' in window) {
-    const perm = await Notification.requestPermission();
-    if (perm === 'granted') {
-      showToast('Order & review notifications enabled!');
-    }
+  } else {
+    await requestMobileNotifPermission(true);
     renderMeHubStats();
   }
 }
@@ -796,7 +791,6 @@ export async function clearCompletedOrCancelledPurchaseHistory() {
   showToast('Completed and cancelled purchase history cleared.');
 }
 
-
 export async function confirmBuyerOrderReceived(orderId) {
   if (!supabaseClient || !state.currentUser || !orderId) return;
   const orderObj = state.buyerOrders.find(o => String(o.id) === String(orderId));
@@ -827,12 +821,11 @@ export async function confirmBuyerOrderReceived(orderId) {
 
   if (orderObj.seller_id) {
     const code = String(orderId).slice(0, 8).toUpperCase();
-    await supabaseClient.from('notifications').insert({
-      user_id: orderObj.seller_id,
-      title: 'Buyer Confirmed Order Received',
-      message: `${orderObj.buyer_name || 'Buyer'} confirmed receipt of Order #${code}.`,
-      is_read: false
-    }).catch(() => {});
+    await createNotification(
+      orderObj.seller_id,
+      '✅ Buyer Confirmed Order Received',
+      `${orderObj.buyer_name || 'Buyer'} confirmed receipt of Order #${code}.`
+    );
   }
 
   showToast('Order marked as Delivered! You can now rate your item.');
@@ -846,6 +839,15 @@ export async function cancelBuyerOrder(orderId) {
 
   const { error } = await supabaseClient.from('orders').update({ status: 'cancelled' }).eq('id', orderId);
   if (error) return showToast(error.message, 'error');
+
+  if (orderObj?.seller_id) {
+    const orderCode = String(orderId).slice(0, 8).toUpperCase();
+    await createNotification(
+      orderObj.seller_id,
+      '❌ Order Cancelled by Buyer',
+      `${orderObj.buyer_name || 'Buyer'} cancelled pending Order #${orderCode}.`
+    );
+  }
 
   if (!wasAlreadyCancelled && orderObj) {
     await restoreStockForOrder(orderObj);
@@ -890,16 +892,27 @@ export async function submitProductReview() {
     return showToast('You have already rated this item for this order.', 'warning');
   }
 
+  const buyerName = state.currentProfile?.full_name || 'Verified Buyer';
   const { error } = await supabaseClient.from('reviews').insert({
     product_id: productId,
     order_id: orderId,
     buyer_id: state.currentUser.id,
-    buyer_name: state.currentProfile?.full_name || 'Verified Buyer',
+    buyer_name: buyerName,
     rating: state.selectedReviewStars,
     comment
   });
 
   if (error) return showToast(error.message, 'error');
+
+  const prod = (state.allProducts || []).find(p => String(p.id) === String(productId));
+  if (prod?.seller_id) {
+    await createNotification(
+      prod.seller_id,
+      '⭐ New Product Review!',
+      `${buyerName} rated "${prod.title}" ${state.selectedReviewStars}/5 stars.`
+    );
+  }
+
   closeReviewModal();
   showToast('Thank you for your product review!');
   await loadMarketplaceData();
@@ -986,7 +999,7 @@ export function downloadReceiptAsImage() {
   if (!o) return showToast('No receipt selected.', 'warning');
 
   const scale = 2;
-  const width = 380; // ~58mm-80mm store thermal receipt proportion (fits multiple on 1 Word page)
+  const width = 380;
   const pad = 18;
   const contentW = width - pad * 2;
   const items = Array.isArray(o.items) ? o.items : [];
@@ -994,7 +1007,6 @@ export function downloadReceiptAsImage() {
   const ship = Number(o.shipping_fee || 0);
   const orderCode = String(o.id).slice(0, 8).toUpperCase();
 
-  // Measure wrapped lines first using an offscreen canvas
   const measureCanvas = document.createElement('canvas');
   const mctx = measureCanvas.getContext('2d');
   const wrapText = (ctx, text, maxW) => {
@@ -1033,18 +1045,15 @@ export function downloadReceiptAsImage() {
   const ctx = canvas.getContext('2d');
   ctx.scale(scale, scale);
 
-  // Crisp white paper background
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, width, totalHeight);
 
-  // Colored top MarketHub header banner
   const grad = ctx.createLinearGradient(0, 0, width, 96);
   grad.addColorStop(0, '#0f4c29');
   grad.addColorStop(1, '#16a34a');
   ctx.fillStyle = grad;
   ctx.fillRect(6, 6, width - 12, 88);
 
-  // Outer dashed cut guide in MarketHub green
   ctx.strokeStyle = '#86efac';
   ctx.lineWidth = 1;
   ctx.setLineDash([4, 3]);
@@ -1083,7 +1092,6 @@ export function downloadReceiptAsImage() {
 
   y += 10;
 
-  // Reset text color to dark forest green after white header text
   ctx.fillStyle = '#0f3d22';
   ctx.textAlign = 'left';
   ctx.font = 'bold 11px "Courier New", monospace';
@@ -1103,7 +1111,6 @@ export function downloadReceiptAsImage() {
   drawDashLine(y);
   y += 15;
 
-  // Colored green items header bar
   ctx.fillStyle = '#15803d';
   ctx.fillRect(pad - 4, y - 12, contentW + 8, 18);
   ctx.fillStyle = '#ffffff';
@@ -1169,7 +1176,6 @@ export function downloadReceiptAsImage() {
   link.click();
   showToast('Store receipt image downloaded! Ready to insert in Word.');
 }
-
 
 Object.assign(window, {
   openAccountTab,
