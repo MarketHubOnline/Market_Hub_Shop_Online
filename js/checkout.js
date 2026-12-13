@@ -216,7 +216,7 @@ export async function placeOrder() {
       const usedCodesStr = usedVouchersForOrder.map(x => x.v.code).join(', ');
       await createNotification(
         sellerId,
-        '🛒 New Customer Order Received',
+        `🛒 New Order — ${shopName}`,
         `${recipientName} ordered ${items.length} item(s) (${shipInfo.totalWeightKg}kg) totaling ${formatPeso(totalAmount)} (${state.selectedPaymentMethod})${usedCodesStr ? ` using voucher(s): ${usedCodesStr}` : ''}.`
       );
       await createNotification(
