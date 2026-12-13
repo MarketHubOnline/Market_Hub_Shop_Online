@@ -216,8 +216,13 @@ export async function placeOrder() {
       const usedCodesStr = usedVouchersForOrder.map(x => x.v.code).join(', ');
       await createNotification(
         sellerId,
-        'New Customer Order Received',
+        '🛒 New Customer Order Received',
         `${recipientName} ordered ${items.length} item(s) (${shipInfo.totalWeightKg}kg) totaling ${formatPeso(totalAmount)} (${state.selectedPaymentMethod})${usedCodesStr ? ` using voucher(s): ${usedCodesStr}` : ''}.`
+      );
+      await createNotification(
+        state.currentUser.id,
+        '🛍️ Order Placed Successfully',
+        `Your order from ${shopName} (${items.length} item(s), ${formatPeso(totalAmount)}) is now Pending.`
       );
     }
 
