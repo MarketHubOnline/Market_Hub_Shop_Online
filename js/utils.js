@@ -257,3 +257,7 @@ export async function adjustOrderStock(orderItems = [], direction = -1, allProdu
       .eq('id', prod.id);
   }
 }
+
+Object.assign(window, {
+  showToast
+});
