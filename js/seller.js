@@ -128,6 +128,38 @@ export function switchSellerTab(tab) {
   if (tab === 'income') renderSellerIncomeAnalytics();
 }
 
+async function checkSellerDailyReminders(activeVoucherCount) {
+  if (!supabaseClient || !state.currentUser) return;
+  const todayKey = getLocalDateKey(new Date());
+
+  // 1. Reminder if seller has 0 active vouchers
+  if (activeVoucherCount === 0) {
+    const vKey = `markethub_rem_voucher_${state.currentUser.id}_${todayKey}`;
+    if (!localStorage.getItem(vKey)) {
+      localStorage.setItem(vKey, '1');
+      await createNotification(
+        state.currentUser.id,
+        '💡 Shop Promo Reminder',
+        'Wala ka pang active Shop Voucher! Mag-add ng Discount or Free Shipping voucher sa Seller Centre -> Shop Vouchers para mas dumami ang orders.'
+      );
+    }
+  }
+
+  // 2. Reminder if seller still has pending orders to process
+  const pendingCount = (state.sellerOrders || []).filter(o => o.status === 'pending').length;
+  if (pendingCount > 0) {
+    const pKey = `markethub_rem_pending_${state.currentUser.id}_${todayKey}`;
+    if (!localStorage.getItem(pKey)) {
+      localStorage.setItem(pKey, '1');
+      await createNotification(
+        state.currentUser.id,
+        '⏳ Pending Orders Reminder',
+        `May ${pendingCount} pending order${pendingCount > 1 ? 's' : ''} ka pa na naghihintay ng confirmation sa Seller Centre.`
+      );
+    }
+  }
+}
+
 export async function loadSellerDashboard() {
   if (!supabaseClient || !state.currentUser) return;
 
@@ -186,7 +218,8 @@ export async function loadSellerDashboard() {
   renderSellerOrders();
   renderSellerProductsTable();
   renderSellerIncomeAnalytics();
-  await loadSellerVouchers();
+  const activeVoucherCount = await loadSellerVouchers();
+  await checkSellerDailyReminders(activeVoucherCount);
 }
 
 let showHiddenSellerOrders = false;
@@ -356,7 +389,6 @@ export async function hideSellerOrderHistory(orderId) {
   showToast('Order hidden from list (still saved in Income & Profit).');
 }
 
-
 export async function unhideSellerOrderHistory(orderId) {
   if (!supabaseClient || !state.currentUser || !orderId) return;
   const { error } = await supabaseClient
@@ -416,8 +448,19 @@ export async function hideAllCompletedSellerOrders() {
 }
 
 export async function verifyQrPayment(orderId) {
+  const existingOrder = state.sellerOrders.find(o => String(o.id) === String(orderId));
   const { error } = await supabaseClient.from('orders').update({ payment_status: 'verified' }).eq('id', orderId);
   if (error) return showToast(error.message, 'error');
+
+  if (existingOrder?.buyer_id) {
+    const orderCode = String(orderId).slice(0, 8).toUpperCase();
+    await createNotification(
+      existingOrder.buyer_id,
+      '💳 QR Payment Verified',
+      `Your QR payment for Order #${orderCode} at ${existingOrder.shop_name || 'the shop'} has been verified!`
+    );
+  }
+
   showToast('QR Payment verified!');
   await loadSellerDashboard();
 }
@@ -449,28 +492,34 @@ export async function updateSellerOrderStatus(orderId, newStatus) {
 
   if (existingOrder?.buyer_id) {
     const orderCode = String(orderId).slice(0, 8).toUpperCase();
-    if (newStatus === 'out_for_delivery') {
+    if (newStatus === 'confirmed') {
       await createNotification(
         existingOrder.buyer_id,
-        'Parcel Out for Delivery!',
+        '✅ Order Confirmed by Seller',
+        `Your order #${orderCode} from ${existingOrder.shop_name || 'the seller'} has been confirmed and is being prepared.`
+      );
+    } else if (newStatus === 'out_for_delivery') {
+      await createNotification(
+        existingOrder.buyer_id,
+        '🛵 Parcel Out for Delivery!',
         `Your order #${orderCode} from ${existingOrder.shop_name || 'the seller'} is now out for delivery. Please get ready to receive your item.`
       );
     } else if (newStatus === 'shipped') {
       await createNotification(
         existingOrder.buyer_id,
-        'Order Shipped',
+        '📦 Order Shipped',
         `Your order #${orderCode} has been shipped by ${existingOrder.shop_name || 'the seller'}.`
       );
     } else if (newStatus === 'delivered') {
       await createNotification(
         existingOrder.buyer_id,
-        'Order Delivered — Rate Your Item',
+        '⭐ Order Delivered — Rate Your Item',
         `Your order #${orderCode} has been delivered! Tap My Purchases -> To Rate to leave a review.`
       );
     } else if (newStatus === 'cancelled') {
       await createNotification(
         existingOrder.buyer_id,
-        'Order Cancelled by Seller',
+        '❌ Order Cancelled by Seller',
         `Your order #${orderCode} from ${existingOrder.shop_name || 'the seller'} was marked as Cancelled.`
       );
     }
@@ -521,7 +570,7 @@ export function generateRandomVoucherCode() {
 
 export async function loadSellerVouchers() {
   const tbody = document.getElementById('seller-vouchers-tbody');
-  if (!tbody || !supabaseClient || !state.currentUser) return;
+  if (!supabaseClient || !state.currentUser) return 0;
 
   const { data, error } = await supabaseClient
     .from('vouchers')
@@ -530,14 +579,18 @@ export async function loadSellerVouchers() {
     .order('created_at', { ascending: false });
 
   if (error) {
-    tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:var(--muted);">Run the SQL setup first to enable vouchers.</td></tr>`;
-    return;
+    if (tbody) tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:var(--muted);">Run the SQL setup first to enable vouchers.</td></tr>`;
+    return 0;
   }
 
   const list = data || [];
+  const activeCount = list.filter(v => v.is_active && (!v.expires_at || new Date(v.expires_at) >= new Date())).length;
+
+  if (!tbody) return activeCount;
+
   if (!list.length) {
     tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:1.25rem;">No shop vouchers created yet. Create a Discount or Free Shipping voucher above!</td></tr>`;
-    return;
+    return activeCount;
   }
 
   tbody.innerHTML = list.map(v => {
@@ -577,6 +630,8 @@ export async function loadSellerVouchers() {
       </tr>
     `;
   }).join('');
+
+  return activeCount;
 }
 
 export async function createSellerVoucher(e) {
@@ -598,9 +653,10 @@ export async function createSellerVoucher(e) {
     return showToast('Percentage discount cannot exceed 90%.', 'warning');
   }
 
+  const shopName = state.currentSellerRecord?.shop_name || 'Verified Shop';
   const payload = {
     seller_id: state.currentUser.id,
-    shop_name: state.currentSellerRecord?.shop_name || 'Verified Shop',
+    shop_name: shopName,
     code,
     discount_type: discountType,
     discount_value: discountValue,
@@ -612,6 +668,21 @@ export async function createSellerVoucher(e) {
 
   const { error } = await supabaseClient.from('vouchers').insert(payload);
   if (error) return showToast(error.message.includes('duplicate') ? 'Voucher code already exists. Generate another code.' : error.message, 'error');
+
+  // Notify recent buyers of this shop about the new voucher promo
+  const offerLabel = discountType === 'free_shipping'
+    ? (discountValue > 0 ? `Free Shipping up to ${formatPeso(discountValue)}` : '100% Free Shipping')
+    : (discountType === 'percent' ? `${discountValue}% OFF` : `${formatPeso(discountValue)} OFF`);
+
+  const pastBuyerIds = [...new Set((state.sellerOrders || []).map(o => o.buyer_id).filter(Boolean))].slice(0, 50);
+  for (const buyerId of pastBuyerIds) {
+    if (buyerId === state.currentUser.id) continue;
+    await createNotification(
+      buyerId,
+      `🎟️ New Voucher from ${shopName}!`,
+      `Use code ${code} (${offerLabel}${minSpend > 0 ? `, min. spend ${formatPeso(minSpend)}` : ''}) at ${shopName} checkout!`
+    );
+  }
 
   e.target.reset();
   toggleVoucherValueInput();
@@ -805,7 +876,6 @@ export function renderSellerIncomeAnalytics() {
       perf.netProfit += itemLineNetProfit;
       perf.sellerPayout += itemLineSellerPayout;
     });
-
 
     const orderNetProfit = netProdSales - orderCapital - orderAdminFee;
     const orderSellerPayout = netProdSales - orderAdminFee;
@@ -1041,7 +1111,6 @@ export function updateProductProfitPreview() {
     netEl.style.color = netProfit >= 0 ? 'var(--primary-dark)' : 'var(--danger)';
   }
 
-  // Suggested Price Helper
   const setSugg = (id, val) => {
     const el = document.getElementById(id);
     if (el) el.textContent = formatPeso(val);
@@ -1392,7 +1461,6 @@ export async function deleteSellerProduct(productId) {
   }
 }
 
-
 export async function quickUpdateProductShippingMeta(productId, nextWeightKg, nextBulkyTier) {
   const prod = state.allProducts.find(p => String(p.id) === String(productId));
   if (!prod || !supabaseClient) return;
@@ -1673,7 +1741,6 @@ export function shareSellerShopLink() {
   }
 }
 
-
 export async function requestPlatformPickupRider(orderId) {
   if (!supabaseClient || !state.currentUser) return;
   const order = state.sellerOrders.find(o => String(o.id) === String(orderId));
@@ -1694,6 +1761,16 @@ export async function requestPlatformPickupRider(orderId) {
     .eq('seller_id', state.currentUser.id);
 
   if (error) return showToast(error.message || 'Failed to request pickup rider.', 'error');
+
+  if (order.buyer_id) {
+    const orderCode = String(orderId).slice(0, 8).toUpperCase();
+    await createNotification(
+      order.buyer_id,
+      '🛵 MarketHub Rider Requested',
+      `${order.shop_name || 'The seller'} requested a MarketHub Rider to pick up your Order #${orderCode}.`
+    );
+  }
+
   showToast('Pickup request sent to MarketHub Riders!');
   await loadSellerDashboard();
 }
@@ -1738,6 +1815,16 @@ export async function assignOwnRiderForOrder(orderId) {
     .eq('seller_id', state.currentUser.id);
 
   if (error) return showToast(error.message || 'Failed to save own rider.', 'error');
+
+  if (order?.buyer_id && riderName.trim()) {
+    const orderCode = String(orderId).slice(0, 8).toUpperCase();
+    await createNotification(
+      order.buyer_id,
+      '🛵 Delivery Rider Assigned',
+      `Rider ${riderName.trim()}${riderPhone.trim() ? ` (${riderPhone.trim()})` : ''} is assigned to deliver your Order #${orderCode}.`
+    );
+  }
+
   showToast('Own rider details saved!');
   await loadSellerDashboard();
 }
