@@ -531,10 +531,7 @@ export function renderMeHubStats() {
       pushBtn.textContent = '⭐ Rate Now';
       pushBtn.dataset.mode = 'rate';
     } else {
-      pushBanner.classList.remove('hidden');
-      pushText.textContent = '🔔 Phone notifications are ON. Tap Test Alert to sync this device & test notification bar.';
-      pushBtn.textContent = 'Test Alert';
-      pushBtn.dataset.mode = 'notif';
+      pushBanner.classList.add('hidden');
     }
   }
 }
