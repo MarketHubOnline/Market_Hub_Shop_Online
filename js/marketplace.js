@@ -6,6 +6,9 @@ import { escapeHtml, formatPeso, getProductImages, showToast } from './utils.js'
 import { switchView } from './navigation.js';
 import { openDirectChat } from './chat.js';
 
+const ITEMS_PER_PAGE = 12;
+let currentMarketplacePage = 1;
+
 export function initCategoriesUI() {
   const sideList = document.getElementById('sidebar-cat-list');
   const mobileStrip = document.getElementById('mobile-cat-strip');
@@ -30,6 +33,7 @@ export function initCategoriesUI() {
 }
 
 export function selectCategory(cat) {
+  currentMarketplacePage = 1;
   state.selectedCategory = cat;
   initCategoriesUI();
   if (!document.getElementById('view-product-detail').classList.contains('hidden')) {
@@ -39,12 +43,14 @@ export function selectCategory(cat) {
 }
 
 export function quickTagCategory(cat) {
+  currentMarketplacePage = 1;
   state.selectedShopId = 'all';
   updateShopSelectionUI();
   selectCategory(cat);
 }
 
 export function quickTagSearch(term) {
+  currentMarketplacePage = 1;
   document.getElementById('search-input').value = term;
   state.selectedCategory = 'All Categories';
   state.selectedShopId = 'all';
@@ -55,23 +61,27 @@ export function quickTagSearch(term) {
 }
 
 export function quickTagFreeShip() {
+  currentMarketplacePage = 1;
   document.getElementById('filter-free-ship').checked = true;
   switchView('marketplace');
   renderProducts();
 }
 
 export function handleHeaderSearchInput() {
+  currentMarketplacePage = 1;
   if (!document.getElementById('view-marketplace').classList.contains('hidden')) {
     renderProducts();
   }
 }
 
 export function triggerHeaderSearch() {
+  currentMarketplacePage = 1;
   switchView('marketplace');
   renderProducts();
 }
 
 export function setSortMode(mode) {
+  currentMarketplacePage = 1;
   state.sortMode = mode;
   state.priceSortMode = '';
   document.getElementById('price-sort-select').value = '';
@@ -82,6 +92,7 @@ export function setSortMode(mode) {
 }
 
 export function setPriceSort(val) {
+  currentMarketplacePage = 1;
   state.priceSortMode = val;
   if (val) {
     ['popular', 'latest', 'sales'].forEach(m => document.getElementById(`sort-btn-${m}`)?.classList.remove('active'));
@@ -90,6 +101,7 @@ export function setPriceSort(val) {
 }
 
 export function resetAllMarketplaceFilters() {
+  currentMarketplacePage = 1;
   document.getElementById('search-input').value = '';
   document.getElementById('filter-free-ship').checked = false;
   document.getElementById('filter-in-stock').checked = false;
@@ -228,18 +240,23 @@ function handleDeepLinkFromUrl() {
 export async function shareShopLink(sellerUserId) {
   if (!sellerUserId || sellerUserId === 'all') return;
   const shop = state.allSellers.find(s => s.user_id === sellerUserId);
-  const shopName = shop?.shop_name || 'MarketHub Shop';
+  const shopName = shop?.shop_name || 'MarketHub Verified Shop';
+  const shopLoc = shop?.location ? `📍 ${shop.location}` : '📍 Verified Local Storefront';
+  const shopBio = shop?.description?.trim()
+    ? shop.description.trim().slice(0, 140)
+    : 'Fresh local products & trusted deals with Cash on Delivery (COD) and fast doorstep delivery.';
 
-  const urlObj = new URL(window.location.href);
-  urlObj.searchParams.delete('product');
+  const urlObj = new URL(window.location.origin + window.location.pathname);
   urlObj.searchParams.set('shop', String(sellerUserId));
   const shareUrl = urlObj.toString();
+
+  const shareIntro = `🌿 ${shopName} | MarketHub Verified Store\n${shopLoc}\n\n${shopBio}\n\n🛒 Order safely (COD & Local Delivery):`;
 
   if (navigator.share) {
     try {
       await navigator.share({
-        title: `${shopName} on MarketHub`,
-        text: `Shop fresh items & deals from ${shopName} on MarketHub!`,
+        title: `${shopName} — MarketHub Verified Store`,
+        text: shareIntro,
         url: shareUrl
       });
       return;
@@ -248,11 +265,12 @@ export async function shareShopLink(sellerUserId) {
     }
   }
 
+  const fullCopyText = `${shareIntro}\n${shareUrl}`;
   try {
-    await navigator.clipboard.writeText(shareUrl);
-    showToast(`Shop link for "${shopName}" copied! Pwede nang i-share sa socmed.`);
+    await navigator.clipboard.writeText(fullCopyText);
+    showToast(`Shop invite & link for "${shopName}" copied! Ready to share sa Messenger/FB.`);
   } catch (_) {
-    window.prompt('Copy this shop link to share:', shareUrl);
+    window.prompt('Copy this shop invite & link to share:', fullCopyText);
   }
 }
 
@@ -263,6 +281,7 @@ export function shareSelectedShop() {
 }
 
 export function selectShopFilter(sellerUserId) {
+  currentMarketplacePage = 1;
   state.selectedShopId = (state.selectedShopId === sellerUserId) ? 'all' : sellerUserId;
   syncShopUrlParam(state.selectedShopId);
   updateShopSelectionUI();
@@ -271,6 +290,7 @@ export function selectShopFilter(sellerUserId) {
 }
 
 export function handleShopDropdownChange() {
+  currentMarketplacePage = 1;
   state.selectedShopId = document.getElementById('shop-filter').value;
   syncShopUrlParam(state.selectedShopId);
   updateShopSelectionUI();
@@ -279,6 +299,7 @@ export function handleShopDropdownChange() {
 }
 
 export function clearShopFilter() {
+  currentMarketplacePage = 1;
   state.selectedShopId = 'all';
   syncShopUrlParam('all');
   updateShopSelectionUI();
@@ -304,11 +325,16 @@ export function updateShopSelectionUI() {
     clearTop?.classList.remove('hidden');
     document.getElementById('selected-shop-title').textContent = shop?.shop_name || 'Seller Shop';
 
+    const locEl = document.getElementById('selected-shop-location');
+    if (locEl) {
+      locEl.textContent = shop?.location ? `📍 ${shop.location}` : '';
+    }
+
     const subEl = document.getElementById('selected-shop-sub');
     subEl.style.whiteSpace = 'pre-line';
     subEl.textContent = (shop?.description && shop.description.trim())
       ? shop.description.trim()
-      : 'Verified Local Storefront';
+      : 'Verified local storefront on MarketHub — quality items & fast local delivery.';
 
     const avatarEl = document.getElementById('selected-shop-avatar');
     avatarEl.style.overflow = 'hidden';
@@ -364,14 +390,26 @@ export function renderProducts() {
     filtered.sort((a, b) => (Number(b.sold_count || 0) * 2 + Number(b.stock || 0)) - (Number(a.sold_count || 0) * 2 + Number(a.stock || 0)));
   }
 
-  counter.textContent = `Showing ${filtered.length} item${filtered.length === 1 ? '' : 's'}`;
+  const totalItems = filtered.length;
+  const totalPages = Math.max(1, Math.ceil(totalItems / ITEMS_PER_PAGE));
+  if (currentMarketplacePage > totalPages) currentMarketplacePage = totalPages;
+  if (currentMarketplacePage < 1) currentMarketplacePage = 1;
 
-  if (!filtered.length) {
+  const startIdx = (currentMarketplacePage - 1) * ITEMS_PER_PAGE;
+  const pageItems = filtered.slice(startIdx, startIdx + ITEMS_PER_PAGE);
+
+  if (!totalItems) {
+    counter.textContent = 'Showing 0 items';
     grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1;">No products matched your filter. Try clearing search or selecting "All Categories".</div>`;
+    renderMarketplacePagination(0, 1);
     return;
   }
 
-  grid.innerHTML = filtered.map(p => {
+  counter.textContent = totalPages > 1
+    ? `Showing ${startIdx + 1}–${Math.min(startIdx + ITEMS_PER_PAGE, totalItems)} of ${totalItems} items (Page ${currentMarketplacePage}/${totalPages})`
+    : `Showing ${totalItems} item${totalItems === 1 ? '' : 's'}`;
+
+  grid.innerHTML = pageItems.map(p => {
     const imgs = getProductImages(p);
     const stockNum = Number(p.stock ?? 99);
     const outOfStock = stockNum <= 0;
@@ -411,9 +449,53 @@ export function renderProducts() {
       </div>
     `;
   }).join('');
+
+  renderMarketplacePagination(totalItems, totalPages);
+}
+
+function renderMarketplacePagination(totalItems, totalPages) {
+  const pagEl = document.getElementById('marketplace-pagination');
+  if (!pagEl) return;
+
+  if (!totalItems || totalPages <= 1) {
+    pagEl.classList.add('hidden');
+    pagEl.innerHTML = '';
+    return;
+  }
+
+  pagEl.classList.remove('hidden');
+
+  const pages = [];
+  for (let i = 1; i <= totalPages; i++) {
+    if (i === 1 || i === totalPages || Math.abs(i - currentMarketplacePage) <= 1) {
+      pages.push(i);
+    } else if (pages[pages.length - 1] !== '...') {
+      pages.push('...');
+    }
+  }
+
+  const prevBtn = `<button type="button" class="page-btn" ${currentMarketplacePage <= 1 ? 'disabled' : ''} onclick="goToMarketplacePage(${currentMarketplacePage - 1})">‹ Prev</button>`;
+  const pageBtns = pages.map(p =>
+    p === '...'
+      ? `<span class="page-dots">…</span>`
+      : `<button type="button" class="page-btn ${p === currentMarketplacePage ? 'active' : ''}" onclick="goToMarketplacePage(${p})">${p}</button>`
+  ).join('');
+  const nextBtn = `<button type="button" class="page-btn" ${currentMarketplacePage >= totalPages ? 'disabled' : ''} onclick="goToMarketplacePage(${currentMarketplacePage + 1})">Next ›</button>`;
+
+  pagEl.innerHTML = prevBtn + pageBtns + nextBtn;
+}
+
+export function goToMarketplacePage(page) {
+  currentMarketplacePage = Math.max(1, Number(page) || 1);
+  renderProducts();
+  const anchor = document.querySelector('#view-marketplace .sort-bar') || document.getElementById('products-grid');
+  if (anchor) {
+    anchor.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
 }
 
 Object.assign(window, {
+  goToMarketplacePage,
   selectCategory,
   quickTagCategory,
   quickTagSearch,
