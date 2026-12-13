@@ -5,7 +5,14 @@ import { supabaseClient, state } from './config.js';
 import { showToast } from './utils.js';
 import { loadMarketplaceData, loadDemoFallbackData } from './marketplace.js';
 import { updateCartBadge, loadCartForCurrentUser } from './cart.js';
-import { loadNotifications, loadChatMessages } from './chat.js';
+import {
+  loadNotifications,
+  loadChatMessages,
+  renderNotifications,
+  updateChatBadge,
+  initRealtimeNotifications,
+  stopRealtimeNotifications
+} from './chat.js';
 import { switchView } from './navigation.js';
 
 const SUPER_ADMIN_EMAILS = ['giboaniel@gmail.com'];
@@ -82,16 +89,46 @@ export async function handleAuthSubmit(e) {
   }
 }
 
+function clearSupabaseAuthStorage() {
+  try {
+    Object.keys(localStorage).forEach((k) => {
+      if (k.startsWith('sb-') && k.includes('auth-token')) {
+        localStorage.removeItem(k);
+      }
+    });
+    Object.keys(sessionStorage).forEach((k) => {
+      if (k.startsWith('sb-') && k.includes('auth-token')) {
+        sessionStorage.removeItem(k);
+      }
+    });
+  } catch (_) {}
+}
+
 export async function signOut() {
+  stopRealtimeNotifications();
+
   if (supabaseClient) {
+    await supabaseClient.auth.signOut({ scope: 'global' }).catch(() => {});
     await supabaseClient.auth.signOut({ scope: 'local' }).catch(() => {});
   }
+  clearSupabaseAuthStorage();
+
   state.currentUser = null;
   state.currentProfile = null;
   state.currentSellerRecord = null;
+  state.notifications = [];
+  state.chatMessages = [];
+  state.buyerOrders = [];
+  state.sellerOrders = [];
+  state.adminSellers = [];
+  state.adminRiders = [];
+  state.adminOrders = [];
   state.appliedCheckoutVoucher = null;
   state.appliedCheckoutVouchers = {};
+
   loadCartForCurrentUser();
+  renderNotifications();
+  updateChatBadge();
   updateAuthUI();
   switchView('marketplace');
   showToast('Signed out.');
@@ -105,12 +142,18 @@ function attachAuthStateWatcher() {
     if (event === 'TOKEN_REFRESHED' && session?.user) {
       state.currentUser = session.user;
     } else if (event === 'SIGNED_OUT') {
+      stopRealtimeNotifications();
+      clearSupabaseAuthStorage();
       state.currentUser = null;
       state.currentProfile = null;
       state.currentSellerRecord = null;
+      state.notifications = [];
+      state.chatMessages = [];
       state.appliedCheckoutVoucher = null;
-  state.appliedCheckoutVouchers = {};
+      state.appliedCheckoutVouchers = {};
       loadCartForCurrentUser();
+      renderNotifications();
+      updateChatBadge();
       updateAuthUI();
     }
   });
@@ -129,6 +172,7 @@ export async function loadUserSession({ skipMarketplaceReload = false } = {}) {
 
   if (sessionErr) {
     await supabaseClient.auth.signOut({ scope: 'local' }).catch(() => {});
+    clearSupabaseAuthStorage();
     state.currentUser = null;
     state.currentProfile = null;
     state.currentSellerRecord = null;
@@ -146,6 +190,7 @@ export async function loadUserSession({ skipMarketplaceReload = false } = {}) {
       const { data: refreshed, error: refreshErr } = await supabaseClient.auth.refreshSession();
       if (refreshErr || !refreshed?.user) {
         await supabaseClient.auth.signOut({ scope: 'local' }).catch(() => {});
+        clearSupabaseAuthStorage();
         state.currentUser = null;
         state.currentProfile = null;
         state.currentSellerRecord = null;
@@ -195,7 +240,9 @@ export async function loadUserSession({ skipMarketplaceReload = false } = {}) {
 
     loadCartForCurrentUser();
     await Promise.all([loadNotifications(), loadChatMessages()]);
+    initRealtimeNotifications();
   } else {
+    stopRealtimeNotifications();
     state.currentProfile = null;
     state.currentSellerRecord = null;
     loadCartForCurrentUser();
