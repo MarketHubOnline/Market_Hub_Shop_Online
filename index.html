@@ -3,17 +3,18 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MarketHub — Fresh Local Market &amp; Gadgets</title>
-  <meta name="description" content="Shop fresh farm produce, pantry staples, frozen food, smartphones, and verified local shops in Roxas, Oriental Mindoro with Cash on Delivery (COD) and fast doorstep delivery." />
+  <title>MarketHub — Fresh Gulay, Palengke &amp; Groceries</title>
+  <meta name="description" content="Shop fresh gulay, farm produce, frozen meat, pantry staples, and everyday groceries in Roxas, Oriental Mindoro with Cash on Delivery (COD) and fast doorstep delivery." />
   <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://markethubonline.github.io/Market_Hub_Shop_Online/" />
   <meta property="og:site_name" content="MarketHub — Verified Local Marketplace" />
-  <meta property="og:title" content="MarketHub — Verified Local Market &amp; Gadgets (COD)" />
-  <meta property="og:description" content="Direct from verified local sellers in Roxas, Oriental Mindoro. Fresh produce, pantry goods, frozen food &amp; gadgets with Cash on Delivery." />
-  <meta property="og:image" content="hero-banner.jpg" />
+  <meta property="og:title" content="MarketHub — Fresh Gulay, Palengke &amp; Groceries (COD)" />
+  <meta property="og:description" content="Direct from verified local sellers in Roxas, Oriental Mindoro. Fresh gulay, palengke goods, frozen food &amp; groceries with Cash on Delivery." />
+  <meta property="og:image" content="https://markethubonline.github.io/Market_Hub_Shop_Online/hero-banner.jpg" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="MarketHub — Verified Local Market &amp; Gadgets (COD)" />
-  <meta name="twitter:description" content="Direct from verified local sellers in Roxas, Oriental Mindoro. Fast doorstep delivery &amp; COD." />
-  <meta name="twitter:image" content="hero-banner.jpg" />
+  <meta name="twitter:title" content="MarketHub — Fresh Gulay, Palengke &amp; Groceries (COD)" />
+  <meta name="twitter:description" content="Fresh gulay, palengke goods &amp; everyday groceries in Roxas, Oriental Mindoro. Fast doorstep delivery &amp; COD." />
+  <meta name="twitter:image" content="https://markethubonline.github.io/Market_Hub_Shop_Online/hero-banner.jpg" />
 
 <!-- PWA & Mobile App Manifest + Theme -->
   <link rel="manifest" href="manifest.json" />
@@ -103,18 +104,17 @@
 
         <div class="header-search-wrap">
           <div class="header-search-box">
-            <input type="text" id="search-input" placeholder="Search fresh vegetables, smartphones, gadgets, local shops..." oninput="handleHeaderSearchInput()" onkeydown="if(event.key==='Enter'){triggerHeaderSearch();}" />
+            <input type="text" id="search-input" placeholder="Search fresh gulay, karne, frozen food, groceries, local shops..." oninput="handleHeaderSearchInput()" onkeydown="if(event.key==='Enter'){triggerHeaderSearch();}" />
             <button class="header-search-btn" onclick="triggerHeaderSearch()" aria-label="Search">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
             </button>
           </div>
           <div class="header-quick-tags">
             <span onclick="quickTagSearch('')">All Items</span>
-            <span onclick="quickTagCategory('Fresh Produce & Farm')">🥬 Fresh Produce</span>
-            <span onclick="quickTagCategory('Smartphones & Tablets')">📱 Smartphones</span>
-            <span onclick="quickTagCategory('Gadgets & Accessories')">🎧 Gadgets</span>
-            <span onclick="quickTagCategory('Groceries & Pantry')">🌾 Local Pantry</span>
-            <span onclick="quickTagCategory('Home & Living')">🏡 Home &amp; Living</span>
+            <span onclick="quickTagCategory('Fresh Produce & Farm')">🥬 Fresh Gulay</span>
+            <span onclick="quickTagCategory('Frozen Food & Meat')">🥩 Frozen &amp; Meat</span>
+            <span onclick="quickTagCategory('Groceries & Pantry')">🛒 Groceries &amp; Pantry</span>
+            <span onclick="quickTagCategory('Snacks & Pasalubong')">🍪 Snacks</span>
             <span onclick="quickTagFreeShip()">🚚 Free Delivery</span>
           </div>
         </div>
@@ -142,12 +142,12 @@
     <section id="view-marketplace">
       <div id="hero-showcase-banner" class="hero-showcase">
         <div class="hero-center-copy">
-          <div class="hero-pill">🌿 Your Local Marketplace</div>
-          <h1 class="hero-title">Fresh Produce &amp; Tech</h1>
-          <p class="hero-sub">Delivered straight to your doorstep</p>
+          <div class="hero-pill">🌿 Your Local Online Palengke</div>
+          <h1 class="hero-title">Fresh Gulay &amp; Groceries</h1>
+          <p class="hero-sub">Sariwang ani, frozen meat, at pang-araw-araw na grocery — hatid diretso sa bahay</p>
           <div class="hero-actions" style="justify-content:center;">
-            <button class="hero-btn-light" onclick="quickTagCategory('Fresh Produce & Farm')">Shop Now</button>
-            <button class="hero-btn-glass" onclick="quickTagCategory('Smartphones & Tablets')">Gadgets</button>
+            <button class="hero-btn-light" onclick="quickTagCategory('Fresh Produce & Farm')">🥬 Shop Fresh Gulay</button>
+            <button class="hero-btn-glass" onclick="quickTagCategory('Groceries & Pantry')">🛒 Groceries &amp; Pantry</button>
           </div>
         </div>
       </div>
@@ -979,7 +979,7 @@
                 </div>
                 <div style="margin-top:0.75rem;">
                   <label class="field-label">Shop Bio / Description</label>
-                  <textarea id="ship-shop-desc" rows="2" placeholder="Tell buyers what makes your farm produce or gadget store special..."></textarea>
+                  <textarea id="ship-shop-desc" rows="2" placeholder="Tell buyers what makes your farm produce, palengke, or grocery store special..."></textarea>
                 </div>
               </div>
             </div>
@@ -1485,7 +1485,7 @@
       <div style="padding:1rem 1.25rem;max-height:84vh;overflow-y:auto;">
         <!-- Empty Cart State -->
         <div id="cart-empty-box" class="hidden" style="background:#fff;border-radius:8px;padding:2rem;text-align:center;">
-          <div class="empty-state">Your shopping cart is empty. Browse fresh harvests &amp; gadgets!</div>
+          <div class="empty-state">Your shopping cart is empty. Browse fresh gulay &amp; groceries!</div>
         </div>
 
         <div id="checkout-section" class="hidden">
@@ -1648,7 +1648,7 @@
         </div>
         <div style="margin-bottom:0.9rem;">
           <label class="field-label">What products do you plan to sell?</label>
-          <textarea id="apply-shop-desc" rows="2" placeholder="Fresh vegetables, fruits, smartphones, accessories..."></textarea>
+          <textarea id="apply-shop-desc" rows="2" placeholder="Fresh vegetables, fruits, frozen meat, groceries, pantry..."></textarea>
         </div>
         <button type="submit" id="seller-apply-submit-btn" class="shop-cta" style="width:100%;">Submit Seller Application</button>
       </form>
@@ -1827,7 +1827,7 @@
   <div id="toast-container" class="toast-container"></div>
 
 <!-- Modular ES6 Entry Point -->
-  <script type="module" src="js/chat.js?v=20261213_1"></script>
+  <script type="module" src="js/chat.js?v=20261213_2"></script>
   <script>
     if ('serviceWorker' in navigator) {
       let swRefreshing = false;
