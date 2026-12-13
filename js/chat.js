@@ -115,7 +115,7 @@ export async function subscribeToWebPush() {
         user_agent: navigator.userAgent?.slice(0, 240) || '',
         updated_at: new Date().toISOString()
       },
-      { onConflict: 'endpoint' }
+      { onConflict: 'user_id,endpoint' }
     );
     if (error) {
       console.warn('push_subscriptions upsert error:', error.message);
