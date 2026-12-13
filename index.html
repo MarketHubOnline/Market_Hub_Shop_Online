@@ -28,7 +28,7 @@
   
   <!-- Modular Stylesheets -->
   <link rel="stylesheet" href="css/base.css" />
-  <link rel="stylesheet" href="css/marketplace.css?v=20261213_14" />
+  <link rel="stylesheet" href="css/marketplace.css?v=20261213_16" />
   <link rel="stylesheet" href="css/dashboards.css" />
 
   <!-- External Libraries -->
@@ -1127,7 +1127,7 @@
          VIEW 4: SHOPEE-STYLE ME HUB & ACCOUNT CENTER
          ========================================================= -->
     <section id="view-orders" class="hidden">
-      <!-- Top Profile Banner (Info hidden behind Settings gear to prevent accidental edits) -->
+      <!-- Top Profile Banner (Shopee-style: Settings, Cart, Chat, Notifications) -->
       <div class="me-header-banner">
         <div class="me-user-left">
           <div class="me-avatar-circle">
@@ -1139,23 +1139,31 @@
               <strong id="acct-sidebar-username" style="font-size:1.08rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">user</strong>
               <span id="me-header-role-pill" class="badge seller" style="font-size:0.64rem;">BUYER</span>
             </div>
-            <div style="font-size:0.75rem;opacity:0.9;margin-top:0.15rem;">Tap ⚙️ Settings to edit your profile &amp; addresses</div>
+            <div style="font-size:0.74rem;opacity:0.9;margin-top:0.15rem;">Verified MarketHub Account</div>
           </div>
         </div>
         <div class="me-header-actions">
-          <button type="button" class="me-icon-btn" onclick="openMobileNotifModal()" title="Notifications">
-            🔔<span id="me-notif-badge" class="me-count-badge hidden" style="top:-4px;right:-4px;">0</span>
+          <button type="button" class="me-icon-btn" onclick="openAccountTab('profile')" title="Account Settings">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
           </button>
-          <button type="button" class="me-icon-btn" onclick="openAccountTab('profile')" title="Account Settings &amp; Profile">⚙️</button>
-          <button type="button" class="me-icon-btn" onclick="openChatHub()" title="Messages">💬</button>
-          <button type="button" class="me-icon-btn" onclick="signOut()" title="Log Out">🚪</button>
+          <button type="button" class="me-icon-btn" onclick="openCartModal()" title="Shopping Cart">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
+            <span id="me-header-cart-count" class="me-count-badge hidden" style="top:-4px;right:-4px;">0</span>
+          </button>
+          <button type="button" class="me-icon-btn" onclick="openMobileNotifModal()" title="Notifications">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+            <span id="me-notif-badge" class="me-count-badge hidden" style="top:-4px;right:-4px;">0</span>
+          </button>
+          <button type="button" class="me-icon-btn" onclick="openChatHub()" title="Messages">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          </button>
         </div>
       </div>
 
       <!-- Review / Push Notification Alert Banner -->
       <div id="me-review-push-banner" class="me-notif-prompt hidden">
         <div style="display:flex;align-items:center;gap:0.55rem;">
-          <span style="font-size:1.2rem;">🔔</span>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#b45309" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
           <span id="me-review-push-text">Allow notifications and get updates on your orders and product reviews.</span>
         </div>
         <div style="display:flex;gap:0.4rem;flex-shrink:0;">
@@ -1163,25 +1171,46 @@
         </div>
       </div>
 
-      <div style="display:grid;grid-template-columns:230px 1fr;gap:1.1rem;align-items:start;">
+      <div class="me-layout-grid" style="display:grid;grid-template-columns:230px 1fr;gap:1.1rem;align-items:start;">
         <!-- Left Account Navigation -->
-        <aside class="panel" style="padding:0.85rem;">
+        <aside class="panel me-account-sidebar" style="padding:0.85rem;">
           <div style="display:flex;flex-direction:column;gap:0.28rem;">
-            <button type="button" id="acct-nav-hub" class="sidebar-cat-item active" onclick="openAccountTab('hub')">🏠 Account Overview</button>
-            <button type="button" id="acct-nav-purchases" class="sidebar-cat-item" onclick="openAccountTab('purchases')">🛍️ My Purchases</button>
-            <button type="button" id="acct-nav-vouchers" class="sidebar-cat-item" onclick="openAccountTab('vouchers')">🎟️ My Vouchers</button>
+            <button type="button" id="acct-nav-hub" class="sidebar-cat-item active" onclick="openAccountTab('hub')">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+              <span>Account Overview</span>
+            </button>
+            <button type="button" id="acct-nav-purchases" class="sidebar-cat-item" onclick="openAccountTab('purchases')">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+              <span>My Purchases</span>
+            </button>
+            <button type="button" id="acct-nav-vouchers" class="sidebar-cat-item" onclick="openAccountTab('vouchers')">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/></svg>
+              <span>My Vouchers</span>
+            </button>
             <hr style="border:none;border-top:1px solid var(--border);margin:0.35rem 0;" />
-            <div style="font-size:0.7rem;font-weight:700;color:var(--muted);padding:0.2rem 0.5rem;text-transform:uppercase;">⚙️ Account Settings</div>
-            <button type="button" id="acct-nav-profile" class="sidebar-cat-item" onclick="openAccountTab('profile')">👤 My Profile</button>
-            <button type="button" id="acct-nav-address" class="sidebar-cat-item" onclick="openAccountTab('address')">📍 My Addresses</button>
-            <button type="button" id="acct-nav-password" class="sidebar-cat-item" onclick="openAccountTab('password')">🔒 Change Password</button>
+            <div style="font-size:0.7rem;font-weight:700;color:var(--muted);padding:0.2rem 0.5rem;text-transform:uppercase;">Account Settings</div>
+            <button type="button" id="acct-nav-profile" class="sidebar-cat-item" onclick="openAccountTab('profile')">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+              <span>My Profile</span>
+            </button>
+            <button type="button" id="acct-nav-address" class="sidebar-cat-item" onclick="openAccountTab('address')">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+              <span>My Addresses</span>
+            </button>
+            <button type="button" id="acct-nav-password" class="sidebar-cat-item" onclick="openAccountTab('password')">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+              <span>Change Password</span>
+            </button>
             <hr style="border:none;border-top:1px solid var(--border);margin:0.35rem 0;" />
-            <button type="button" class="sidebar-cat-item" style="color:var(--danger);font-weight:600;" onclick="signOut()">🚪 Log out</button>
+            <button type="button" class="sidebar-cat-item" style="color:var(--danger);font-weight:600;" onclick="signOut()">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+              <span>Log out</span>
+            </button>
           </div>
         </aside>
 
         <!-- Right Account Content Area -->
-        <div>
+        <div class="me-account-main">
           <!-- PANEL 0: SHOPEE-STYLE ME HUB OVERVIEW -->
           <div id="acct-panel-hub">
             <div class="me-purchases-card">
@@ -1192,22 +1221,30 @@
               <div class="me-status-grid">
                 <button type="button" class="me-status-item" onclick="filterBuyerOrdersByStage('to-pay')">
                   <span id="badge-to-pay" class="me-count-badge hidden">0</span>
-                  <span class="me-status-icon">💳</span>
+                  <span class="me-status-icon">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+                  </span>
                   <span class="me-status-label">To Pay</span>
                 </button>
                 <button type="button" class="me-status-item" onclick="filterBuyerOrdersByStage('to-ship')">
                   <span id="badge-to-ship" class="me-count-badge hidden">0</span>
-                  <span class="me-status-icon">📦</span>
+                  <span class="me-status-icon">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
+                  </span>
                   <span class="me-status-label">To Ship</span>
                 </button>
                 <button type="button" class="me-status-item" onclick="filterBuyerOrdersByStage('to-receive')">
                   <span id="badge-to-receive" class="me-count-badge hidden">0</span>
-                  <span class="me-status-icon">🚚</span>
+                  <span class="me-status-icon">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="3" width="15" height="13" rx="1"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
+                  </span>
                   <span class="me-status-label">To Receive</span>
                 </button>
                 <button type="button" class="me-status-item" onclick="filterBuyerOrdersByStage('to-rate')">
                   <span id="badge-to-rate" class="me-count-badge hidden">0</span>
-                  <span class="me-status-icon">⭐</span>
+                  <span class="me-status-icon">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="12 6.5 13.7 10 17.5 10.5 14.7 13.1 15.4 16.9 12 15.1 8.6 16.9 9.3 13.1 6.5 10.5 10.3 10 12 6.5"/></svg>
+                  </span>
                   <span class="me-status-label">To Rate</span>
                 </button>
               </div>
@@ -1215,29 +1252,64 @@
 
             <div class="me-shortcuts-card">
               <div class="row-between" style="margin-bottom:0.5rem;">
-                <strong style="font-size:0.92rem;color:var(--text);">Quick Access &amp; Settings</strong>
+                <strong style="font-size:0.92rem;color:var(--text);">My Wallet &amp; Settings</strong>
               </div>
               <div class="me-status-grid">
                 <button type="button" class="me-status-item" onclick="openAccountTab('vouchers')">
-                  <span class="me-status-icon">🎟️</span>
+                  <span class="me-status-icon">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/></svg>
+                  </span>
                   <span class="me-status-label">Vouchers</span>
                 </button>
                 <button type="button" class="me-status-item" onclick="openAccountTab('address')">
-                  <span class="me-status-icon">📍</span>
+                  <span class="me-status-icon">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                  </span>
                   <span class="me-status-label">Addresses</span>
                 </button>
                 <button type="button" class="me-status-item" onclick="openAccountTab('profile')">
-                  <span class="me-status-icon">👤</span>
+                  <span class="me-status-icon">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                  </span>
                   <span class="me-status-label">Edit Profile</span>
                 </button>
                 <button type="button" class="me-status-item" onclick="openAccountTab('password')">
-                  <span class="me-status-icon">🔒</span>
+                  <span class="me-status-icon">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                  </span>
                   <span class="me-status-label">Password</span>
                 </button>
               </div>
             </div>
-          </div>
 
+            <!-- Financial Services (Coming Soon - Shopee Style) -->
+            <div class="me-shortcuts-card">
+              <div class="row-between" style="margin-bottom:0.65rem;">
+                <strong style="font-size:0.92rem;color:var(--text);">Financial Services</strong>
+                <span class="badge" style="background:#fef3c7;color:#b45309;font-size:0.65rem;">Coming Soon</span>
+              </div>
+              <div class="me-finance-grid">
+                <button type="button" class="me-finance-card" onclick="showToast('MarketPay Later is coming soon!', 'warning')">
+                  <div class="me-finance-icon" style="background:#fff7ed;color:#ea580c;">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/><circle cx="17" cy="15" r="1.5"/></svg>
+                  </div>
+                  <div style="text-align:left;min-width:0;">
+                    <div class="me-finance-title">MarketPay Later</div>
+                    <div class="me-finance-sub">Buy now, pay later • Soon</div>
+                  </div>
+                </button>
+                <button type="button" class="me-finance-card" onclick="showToast('MarketWallet & E-Load is coming soon!', 'warning')">
+                  <div class="me-finance-icon" style="background:#f0fdf4;color:#15803d;">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg>
+                  </div>
+                  <div style="text-align:left;min-width:0;">
+                    <div class="me-finance-title">MarketWallet</div>
+                    <div class="me-finance-sub">Cashless pay &amp; bills • Soon</div>
+                  </div>
+                </button>
+              </div>
+            </div>
+          </div>
 
           <!-- PANEL A: MY PROFILE EDITING -->
           <div id="acct-panel-profile" class="panel hidden">
@@ -1786,40 +1858,40 @@
     </div>
   </div>
 
-  <!-- MOBILE BOTTOM NAV -->
+  <!-- MOBILE BOTTOM NAV (CRISP VECTOR ICONS) -->
   <nav id="mobile-bottom-nav" class="mobile-bottom-nav" aria-label="Mobile Navigation">
     <button type="button" id="mnav-home" data-mobile-view="marketplace" class="active" onclick="clearShopFilter(); switchView('marketplace');">
-      <span>🏠</span>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
       <span>Home</span>
     </button>
     <button type="button" id="mnav-seller" data-mobile-view="seller" class="hidden" onclick="switchView('seller')">
-      <span>🏪</span>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l1-5h16l1 5"/><path d="M3 9v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9"/><path d="M9 21V13h6v8"/></svg>
       <span>Seller</span>
     </button>
     <button type="button" id="mobile-nav-apply-seller-btn" class="hidden" onclick="openSellerApplyModal()">
-      <span>🏪</span>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l1-5h16l1 5"/><path d="M3 9v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9"/><path d="M12 12v6"/><path d="M9 15h6"/></svg>
       <span>Sell</span>
     </button>
     <button type="button" id="mnav-admin" data-mobile-view="admin" class="hidden" onclick="switchView('admin')">
-      <span>🛡️</span>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
       <span>Admin</span>
     </button>
     <button type="button" id="mnav-cart" onclick="openCartModal()">
       <span id="mobile-cart-count" class="nav-badge hidden">0</span>
-      <span>🛒</span>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
       <span>Cart</span>
     </button>
     <button type="button" id="mnav-chat" class="hidden" onclick="openChatHub()">
-      <span>💬</span>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
       <span>Chat</span>
     </button>
     <button type="button" id="mnav-notif" class="hidden" onclick="openMobileNotifModal()">
       <span id="mobile-notif-badge" class="nav-badge hidden">0</span>
-      <span>🔔</span>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
       <span>Alerts</span>
     </button>
     <button type="button" id="mnav-account" data-mobile-view="orders" onclick="if (document.getElementById('user-pill')?.classList.contains('hidden')) { openAuthModal('signin'); } else { switchView('orders', 'hub'); }">
-      <span>👤</span>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
       <span>Me</span>
     </button>
   </nav>
@@ -1827,7 +1899,7 @@
   <div id="toast-container" class="toast-container"></div>
 
 <!-- Modular ES6 Entry Point -->
-  <script type="module" src="js/chat.js?v=20261213_03"></script>
+  <script type="module" src="js/chat.js?v=20261207_03"></script>
   <script>
     if ('serviceWorker' in navigator) {
       let swRefreshing = false;
