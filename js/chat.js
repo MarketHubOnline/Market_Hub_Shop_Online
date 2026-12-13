@@ -128,6 +128,27 @@ export async function subscribeToWebPush() {
   }
 }
 
+export async function isCurrentAccountPushRegistered() {
+  if (!supabaseClient || !state.currentUser) return false;
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) return false;
+  if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return false;
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.getSubscription();
+    if (!sub?.endpoint) return false;
+    const { data, error } = await supabaseClient
+      .from('push_subscriptions')
+      .select('endpoint')
+      .eq('user_id', state.currentUser.id)
+      .eq('endpoint', sub.endpoint)
+      .maybeSingle();
+    if (error) return false;
+    return Boolean(data?.endpoint);
+  } catch (_) {
+    return false;
+  }
+}
+
 export async function unsubscribeFromWebPush() {
   if (!supabaseClient || !('serviceWorker' in navigator)) return;
   try {
@@ -973,6 +994,7 @@ export async function deleteActiveChatHistory() {
 Object.assign(window, {
   showDeviceNotification,
   requestMobileNotifPermission,
+  isCurrentAccountPushRegistered,
   subscribeToWebPush,
   unsubscribeFromWebPush,
   toggleNotifDropdown,
