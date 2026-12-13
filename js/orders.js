@@ -510,10 +510,20 @@ export function renderMeHubStats() {
   const pushText = document.getElementById('me-review-push-text');
   const pushBtn = document.getElementById('me-review-push-action');
   if (pushBanner && pushText && pushBtn) {
-    if ('Notification' in window && Notification.permission === 'default') {
+    if (!('Notification' in window)) {
+      pushBanner.classList.remove('hidden');
+      pushText.textContent = 'Sa iPhone/iPad: i-tap ang Share → Add to Home Screen at doon buksan ang MarketHub para gumana ang CP notifications.';
+      pushBtn.textContent = 'Check';
+      pushBtn.dataset.mode = 'notif';
+    } else if (Notification.permission === 'default') {
       pushBanner.classList.remove('hidden');
       pushText.textContent = 'Allow notifications to get instant CP alerts for orders, delivery status, chat & shop vouchers.';
       pushBtn.textContent = 'Allow';
+      pushBtn.dataset.mode = 'notif';
+    } else if (Notification.permission === 'denied') {
+      pushBanner.classList.remove('hidden');
+      pushText.textContent = 'Naka-Block ang notifications sa browser/phone settings mo. I-allow muna sa Site Settings → Notifications, tapos i-tap ang Retry.';
+      pushBtn.textContent = 'Retry';
       pushBtn.dataset.mode = 'notif';
     } else if (toRate > 0) {
       pushBanner.classList.remove('hidden');
@@ -521,7 +531,10 @@ export function renderMeHubStats() {
       pushBtn.textContent = '⭐ Rate Now';
       pushBtn.dataset.mode = 'rate';
     } else {
-      pushBanner.classList.add('hidden');
+      pushBanner.classList.remove('hidden');
+      pushText.textContent = '🔔 Phone notifications are ON. Tap Test Alert to sync this device & test notification bar.';
+      pushBtn.textContent = 'Test Alert';
+      pushBtn.dataset.mode = 'notif';
     }
   }
 }
