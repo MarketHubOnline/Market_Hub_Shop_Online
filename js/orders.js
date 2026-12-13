@@ -531,7 +531,10 @@ export function renderMeHubStats() {
       pushBtn.textContent = '⭐ Rate Now';
       pushBtn.dataset.mode = 'rate';
     } else {
-      pushBanner.classList.add('hidden');
+      pushBanner.classList.remove('hidden');
+      pushText.textContent = '🔔 Register this shop/account for CP notifications.';
+      pushBtn.textContent = 'Notif Reg';
+      pushBtn.dataset.mode = 'notif';
     }
   }
 }
