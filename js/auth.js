@@ -107,7 +107,6 @@ function clearSupabaseAuthStorage() {
 
 export async function signOut() {
   stopRealtimeNotifications();
-  await unsubscribeFromWebPush();
 
   if (supabaseClient) {
     await supabaseClient.auth.signOut({ scope: 'global' }).catch(() => {});
