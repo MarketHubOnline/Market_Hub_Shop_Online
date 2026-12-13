@@ -1,7 +1,7 @@
 // =========================================================
 // NOTIFICATIONS, REALTIME MOBILE ALERTS, LIVE CHAT & APP BOOTSTRAP
 // =========================================================
-import { supabaseClient, state } from './config.js';
+import { supabaseClient, state, VAPID_PUBLIC_KEY } from './config.js';
 import { escapeHtml, uploadCompressedImageToBucket, showToast } from './utils.js';
 import { openAuthModal, loadUserSession } from './auth.js';
 import { initPwaHandlers } from './navigation.js';
@@ -68,6 +68,69 @@ export async function showDeviceNotification(title, body, url = './index.html', 
   }
 }
 
+
+function urlBase64ToUint8Array(base64String) {
+  const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const rawData = atob(base64);
+  const outputArray = new Uint8Array(rawData.length);
+  for (let i = 0; i < rawData.length; ++i) {
+    outputArray[i] = rawData.charCodeAt(i);
+  }
+  return outputArray;
+}
+
+export async function subscribeToWebPush() {
+  if (!supabaseClient || !state.currentUser) return false;
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) return false;
+  if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return false;
+  if (!VAPID_PUBLIC_KEY || VAPID_PUBLIC_KEY.includes('PASTE_YOUR_VAPID')) return false;
+
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) {
+      sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY)
+      });
+    }
+    const json = sub.toJSON();
+    if (!json?.endpoint || !json?.keys?.p256dh || !json?.keys?.auth) return false;
+
+    await supabaseClient.from('push_subscriptions').upsert(
+      {
+        user_id: state.currentUser.id,
+        endpoint: json.endpoint,
+        p256dh: json.keys.p256dh,
+        auth: json.keys.auth,
+        user_agent: navigator.userAgent?.slice(0, 240) || '',
+        updated_at: new Date().toISOString()
+      },
+      { onConflict: 'endpoint' }
+    );
+    return true;
+  } catch (err) {
+    console.warn('subscribeToWebPush error:', err?.message || err);
+    return false;
+  }
+}
+
+export async function unsubscribeFromWebPush() {
+  if (!supabaseClient || !('serviceWorker' in navigator)) return;
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.getSubscription();
+    if (sub) {
+      await supabaseClient
+        .from('push_subscriptions')
+        .delete()
+        .eq('endpoint', sub.endpoint)
+        .catch(() => {});
+    }
+  } catch (_) {}
+}
+
 export async function requestMobileNotifPermission(showConfirmAlert = true) {
   if (!('Notification' in window)) {
     if (showConfirmAlert) showToast('Notifications are not supported on this browser.', 'warning');
@@ -75,14 +138,17 @@ export async function requestMobileNotifPermission(showConfirmAlert = true) {
   }
 
   const perm = await Notification.requestPermission();
-  if (perm === 'granted' && showConfirmAlert) {
-    showToast('Mobile notifications enabled!');
-    await showDeviceNotification(
-      '🔔 MarketHub Notifications Active',
-      'Makakatanggap ka na ng alerts para sa orders, delivery status, chat, at shop vouchers.',
-      './index.html',
-      'markethub-notif-enabled'
-    );
+  if (perm === 'granted') {
+    await subscribeToWebPush();
+    if (showConfirmAlert) {
+      showToast('Mobile notifications enabled!');
+      await showDeviceNotification(
+        '🔔 MarketHub Notifications Active',
+        'Makakatanggap ka na ng alerts para sa orders, delivery status, chat, at shop vouchers.',
+        './index.html',
+        'markethub-notif-enabled'
+      );
+    }
   } else if (perm === 'denied' && showConfirmAlert) {
     showToast('Notifications blocked. Enable them in your browser/phone Settings.', 'warning');
   }
@@ -107,6 +173,7 @@ export function stopRealtimeNotifications() {
 export function initRealtimeNotifications() {
   if (!supabaseClient || !state.currentUser) return;
   stopRealtimeNotifications();
+  subscribeToWebPush();
 
   const uid = state.currentUser.id;
 
@@ -182,7 +249,7 @@ function getNotifClearedAtKey() {
     : null;
 }
 
-export async function createNotification(userId, title, message) {
+export async function createNotification(userId, title, message, url = './index.html') {
   if (!supabaseClient || !userId) return;
   try {
     await supabaseClient.from('notifications').insert({
@@ -191,6 +258,13 @@ export async function createNotification(userId, title, message) {
       message,
       is_read: false
     });
+
+    // Trigger background Web Push via Supabase Edge Function (works even when app is closed)
+    supabaseClient.functions
+      .invoke('send-push', {
+        body: { user_id: userId, title, body: message, url }
+      })
+      .catch(() => {});
   } catch (err) {
     console.warn('createNotification error:', err?.message || err);
   }
@@ -883,6 +957,8 @@ export async function deleteActiveChatHistory() {
 Object.assign(window, {
   showDeviceNotification,
   requestMobileNotifPermission,
+  subscribeToWebPush,
+  unsubscribeFromWebPush,
   toggleNotifDropdown,
   openMobileNotifModal,
   closeMobileNotifModal,
