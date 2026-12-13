@@ -1,4 +1,4 @@
-const CACHE_NAME = 'markethub-v9-20261207_4';
+const CACHE_NAME = 'markethub-v10-20261213_1';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
@@ -16,11 +16,57 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-
 self.addEventListener('message', (event) => {
   if (event.data && event.data.type === 'SKIP_WAITING') {
     self.skipWaiting();
   }
+});
+
+// =========================================================
+// WEB PUSH & NOTIFICATION CLICK HANDLERS (MOBILE PWA)
+// =========================================================
+self.addEventListener('push', (event) => {
+  let payload = { title: 'MarketHub', body: 'You have a new notification.', url: './index.html' };
+  try {
+    if (event.data) {
+      const parsed = event.data.json();
+      payload = { ...payload, ...parsed };
+    }
+  } catch (_) {
+    if (event.data) {
+      payload.body = event.data.text();
+    }
+  }
+
+  event.waitUntil(
+    self.registration.showNotification(payload.title || 'MarketHub', {
+      body: payload.body || '',
+      icon: './icon.svg',
+      badge: './icon.svg',
+      vibrate: [200, 100, 200],
+      tag: payload.tag || 'markethub-push',
+      renotify: true,
+      data: { url: payload.url || './index.html' }
+    })
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const targetUrl = event.notification?.data?.url || './index.html';
+
+  event.waitUntil(
+    clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+      for (const client of clientList) {
+        if ('focus' in client) {
+          return client.focus();
+        }
+      }
+      if (clients.openWindow) {
+        return clients.openWindow(targetUrl);
+      }
+    })
+  );
 });
 
 function fetchWithTimeout(request, timeoutMs = 3000) {
