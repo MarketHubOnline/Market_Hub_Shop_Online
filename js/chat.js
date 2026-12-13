@@ -46,8 +46,8 @@ export async function showDeviceNotification(title, body, url = './index.html', 
 
   const options = {
     body: body || '',
-    icon: './icon.svg',
-    badge: './icon.svg',
+    icon: './icon-192.png',
+    badge: './badge-96.png',
     tag,
     renotify: true,
     vibrate: [200, 100, 200],
