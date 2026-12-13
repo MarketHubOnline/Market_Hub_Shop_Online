@@ -4,6 +4,9 @@
 export const SUPABASE_URL = 'https://bitgjlitbtntueoemukz.supabase.co';
 export const SUPABASE_ANON_KEY = 'sb_publishable_oabcYDwri95eL_BCmMEqvA_A-1XfaQB';
 
+// Replace with your generated VAPID Public Key (keep Private Key only in Supabase Edge Function Secrets)
+export const VAPID_PUBLIC_KEY = 'BEw49duPSncuR80iu0nZYIadoFKLKLsncxImeDrAlrERX9W62b4pl40jmO_XdqPTS7nT88OoqYQ8E_QNNI8DlIk';
+
 export const supabaseClient = (window.supabase && SUPABASE_URL.startsWith('https://'))
   ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
   : null;
