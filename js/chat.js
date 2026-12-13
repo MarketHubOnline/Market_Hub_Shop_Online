@@ -1,6 +1,5 @@
 // =========================================================
-// NOTIFICATIONS, LIVE CHAT (BUYER-SELLER & SELLER-ADMIN),
-// IMAGE ATTACHMENTS, PER-USER DELETE HISTORY & APP BOOTSTRAP
+// NOTIFICATIONS, REALTIME MOBILE ALERTS, LIVE CHAT & APP BOOTSTRAP
 // =========================================================
 import { supabaseClient, state } from './config.js';
 import { escapeHtml, uploadCompressedImageToBucket, showToast } from './utils.js';
@@ -17,6 +16,8 @@ import './admin.js';
 let pendingChatImageFile = null;
 let pendingChatPreviewUrl = '';
 let chatPollTimer = null;
+let realtimeNotifChannel = null;
+let realtimeMsgChannel = null;
 
 function normalizeChannel(ch) {
   return ch === 'seller_admin' ? 'seller_admin' : 'buyer_seller';
@@ -37,27 +38,187 @@ function getVisibleMessages(channel = null) {
 }
 
 // =========================================================
+// DEVICE / MOBILE PWA NOTIFICATION HELPER
+// =========================================================
+export async function showDeviceNotification(title, body, url = './index.html', tag = 'markethub-notif') {
+  if (typeof window === 'undefined' || !('Notification' in window)) return;
+  if (Notification.permission !== 'granted') return;
+
+  const options = {
+    body: body || '',
+    icon: './icon.svg',
+    badge: './icon.svg',
+    tag,
+    renotify: true,
+    vibrate: [200, 100, 200],
+    data: { url }
+  };
+
+  try {
+    if ('serviceWorker' in navigator) {
+      const reg = await navigator.serviceWorker.ready;
+      if (reg && typeof reg.showNotification === 'function') {
+        await reg.showNotification(title || 'MarketHub', options);
+        return;
+      }
+    }
+    new Notification(title || 'MarketHub', options);
+  } catch (err) {
+    console.warn('Device notification skipped:', err?.message || err);
+  }
+}
+
+export async function requestMobileNotifPermission(showConfirmAlert = true) {
+  if (!('Notification' in window)) {
+    if (showConfirmAlert) showToast('Notifications are not supported on this browser.', 'warning');
+    return 'unsupported';
+  }
+
+  const perm = await Notification.requestPermission();
+  if (perm === 'granted' && showConfirmAlert) {
+    showToast('Mobile notifications enabled!');
+    await showDeviceNotification(
+      '🔔 MarketHub Notifications Active',
+      'Makakatanggap ka na ng alerts para sa orders, delivery status, chat, at shop vouchers.',
+      './index.html',
+      'markethub-notif-enabled'
+    );
+  } else if (perm === 'denied' && showConfirmAlert) {
+    showToast('Notifications blocked. Enable them in your browser/phone Settings.', 'warning');
+  }
+  return perm;
+}
+
+// =========================================================
+// SUPABASE REALTIME SUBSCRIPTIONS (NOTIFICATIONS & CHAT)
+// =========================================================
+export function stopRealtimeNotifications() {
+  if (!supabaseClient) return;
+  if (realtimeNotifChannel) {
+    supabaseClient.removeChannel(realtimeNotifChannel);
+    realtimeNotifChannel = null;
+  }
+  if (realtimeMsgChannel) {
+    supabaseClient.removeChannel(realtimeMsgChannel);
+    realtimeMsgChannel = null;
+  }
+}
+
+export function initRealtimeNotifications() {
+  if (!supabaseClient || !state.currentUser) return;
+  stopRealtimeNotifications();
+
+  const uid = state.currentUser.id;
+
+  realtimeNotifChannel = supabaseClient
+    .channel(`mh-notifs-${uid}`)
+    .on(
+      'postgres_changes',
+      { event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${uid}` },
+      (payload) => {
+        const n = payload?.new;
+        if (!n) return;
+
+        const alreadyExists = (state.notifications || []).some(item => String(item.id) === String(n.id));
+        if (!alreadyExists) {
+          state.notifications = [n, ...(state.notifications || [])].slice(0, 25);
+          renderNotifications();
+        }
+
+        showToast(`🔔 ${n.title || 'New Notification'}`);
+        showDeviceNotification(
+          n.title || 'MarketHub Alert',
+          n.message || '',
+          './index.html',
+          `mh-notif-${n.id || Date.now()}`
+        );
+      }
+    )
+    .subscribe();
+
+  realtimeMsgChannel = supabaseClient
+    .channel(`mh-msgs-${uid}`)
+    .on(
+      'postgres_changes',
+      { event: 'INSERT', schema: 'public', table: 'messages', filter: `receiver_id=eq.${uid}` },
+      (payload) => {
+        const m = payload?.new;
+        if (!m) return;
+
+        const alreadyExists = (state.chatMessages || []).some(item => String(item.id) === String(m.id));
+        if (!alreadyExists) {
+          state.chatMessages = [...(state.chatMessages || []), m];
+          updateChatBadge();
+          renderChatThreads();
+        }
+
+        const chatModalOpen = !document.getElementById('chat-modal')?.classList.contains('hidden');
+        const viewingSamePartner = chatModalOpen && String(state.activeChatPartnerId) === String(m.sender_id);
+
+        if (viewingSamePartner) {
+          renderActiveChatFeed(true);
+        } else {
+          const sender = m.sender_name || 'MarketHub Member';
+          const body = m.content ? m.content.slice(0, 120) : '📷 Sent an image / receipt';
+          showToast(`💬 ${sender}: ${body}`);
+          showDeviceNotification(
+            `💬 New Message from ${sender}`,
+            body,
+            './index.html',
+            `mh-chat-${m.sender_id}`
+          );
+        }
+      }
+    )
+    .subscribe();
+}
+
+// =========================================================
 // NOTIFICATIONS
 // =========================================================
+function getNotifClearedAtKey() {
+  return state.currentUser?.id
+    ? `markethub_notif_cleared_at_${state.currentUser.id}`
+    : null;
+}
+
 export async function createNotification(userId, title, message) {
   if (!supabaseClient || !userId) return;
-  await supabaseClient.from('notifications').insert({
-    user_id: userId,
-    title,
-    message,
-    is_read: false
-  });
+  try {
+    await supabaseClient.from('notifications').insert({
+      user_id: userId,
+      title,
+      message,
+      is_read: false
+    });
+  } catch (err) {
+    console.warn('createNotification error:', err?.message || err);
+  }
 }
 
 export async function loadNotifications() {
-  if (!supabaseClient || !state.currentUser) return;
+  if (!supabaseClient || !state.currentUser) {
+    state.notifications = [];
+    renderNotifications();
+    return;
+  }
+
   const { data } = await supabaseClient
     .from('notifications')
     .select('*')
     .eq('user_id', state.currentUser.id)
     .order('created_at', { ascending: false })
     .limit(25);
-  state.notifications = data || [];
+
+  const clearedKey = getNotifClearedAtKey();
+  const clearedAtStr = clearedKey ? localStorage.getItem(clearedKey) : null;
+  const clearedAtMs = clearedAtStr ? new Date(clearedAtStr).getTime() : 0;
+
+  state.notifications = (data || []).filter(n => {
+    if (!clearedAtMs) return true;
+    return new Date(n.created_at).getTime() > clearedAtMs;
+  });
+
   renderNotifications();
 }
 
@@ -121,15 +282,31 @@ export async function clearAllNotifications() {
   if (!state.notifications.length) {
     return showToast('Notification history is already empty.', 'warning');
   }
-  if (!confirm('Clear all your notification history permanently from the database?')) return;
+  if (!confirm('Clear all your notification history permanently?')) return;
 
-  const { error } = await supabaseClient
+  // Save cleared timestamp locally so old items never reappear even if DB DELETE RLS is missing
+  const clearedKey = getNotifClearedAtKey();
+  if (clearedKey) {
+    localStorage.setItem(clearedKey, new Date().toISOString());
+  }
+
+  const { data: deletedRows, error } = await supabaseClient
     .from('notifications')
     .delete()
-    .eq('user_id', state.currentUser.id);
+    .eq('user_id', state.currentUser.id)
+    .select('id');
 
   if (error) {
-    return showToast(error.message || 'Failed to clear notifications.', 'error');
+    console.warn('Notification delete error:', error.message);
+  }
+
+  // Fallback: if RLS blocked DELETE (0 rows deleted), mark all as read in DB
+  if (error || !deletedRows || deletedRows.length === 0) {
+    await supabaseClient
+      .from('notifications')
+      .update({ is_read: true })
+      .eq('user_id', state.currentUser.id)
+      .catch(() => {});
   }
 
   state.notifications = [];
@@ -279,7 +456,6 @@ export async function openChatHub(channel = null) {
   updateChatChannelTabsUI();
   await loadChatMessages();
 
-  // Auto-select first thread in current channel if none is selected
   if (!state.activeChatPartnerId) {
     const channelMsgs = getVisibleMessages(state.activeChatChannel);
     if (channelMsgs.length) {
@@ -610,7 +786,6 @@ export async function sendChatMessage(e) {
 
     let myName = state.currentProfile?.full_name || state.currentProfile?.username || state.currentUser.email.split('@')[0];
     if (ch === 'buyer_seller' && state.currentSellerRecord?.status === 'approved') {
-      // Only show shop name if I am the seller of the conversation or approved seller
       const partnerIsSeller = state.allSellers.some(s => s.user_id === state.activeChatPartnerId);
       if (!partnerIsSeller || state.currentSellerRecord?.shop_name) {
         myName = state.currentSellerRecord?.shop_name || myName;
@@ -636,6 +811,12 @@ export async function sendChatMessage(e) {
 
     const { error } = await supabaseClient.from('messages').insert(payload);
     if (error) throw error;
+
+    await createNotification(
+      state.activeChatPartnerId,
+      `💬 New Message from ${myName}`,
+      content ? content.slice(0, 120) : '📷 Sent an image / receipt.'
+    );
 
     if (input) input.value = '';
     clearChatAttachment();
@@ -665,7 +846,6 @@ export async function deleteActiveChatHistory() {
     const me = state.currentUser.id;
     const them = state.activeChatPartnerId;
 
-    // 1. Hide messages I sent to this partner in this channel
     const { error: err1 } = await supabaseClient
       .from('messages')
       .update({ hidden_for_sender: true })
@@ -675,7 +855,6 @@ export async function deleteActiveChatHistory() {
 
     if (err1) throw err1;
 
-    // 2. Hide messages I received from this partner in this channel
     const { error: err2 } = await supabaseClient
       .from('messages')
       .update({ hidden_for_receiver: true })
@@ -702,6 +881,8 @@ export async function deleteActiveChatHistory() {
 }
 
 Object.assign(window, {
+  showDeviceNotification,
+  requestMobileNotifPermission,
   toggleNotifDropdown,
   openMobileNotifModal,
   closeMobileNotifModal,
