@@ -28,30 +28,32 @@ export async function shareProductLink(productId) {
   const prod = state.allProducts.find(p => String(p.id) === String(productId));
   if (!prod) return;
 
-  const urlObj = new URL(window.location.href);
-  urlObj.searchParams.delete('shop');
+  const urlObj = new URL(window.location.origin + window.location.pathname);
   urlObj.searchParams.set('product', String(prod.id));
   const shareUrl = urlObj.toString();
 
   const seller = state.allSellers.find(s => s.user_id === prod.seller_id);
-  const shopName = seller?.shop_name || prod.shop_name || 'MarketHub';
-  const shareTitle = `${prod.title} — ${formatPeso(prod.price)}`;
-  const shareText = `Check out "${prod.title}" (${formatPeso(prod.price)}) from ${shopName} on MarketHub!`;
+  const shopName = seller?.shop_name || prod.shop_name || 'MarketHub Verified Shop';
+  const shopLoc = seller?.location || prod.delivery_area || 'Local Verified Store';
+  const shipLabel = prod.is_free_shipping ? '🚚 Free Delivery' : '📦 Fast Local Delivery';
+  const shareTitle = `${prod.title} (${formatPeso(prod.price)}) — ${shopName}`;
+  const shareIntro = `🌿 ${shopName} | MarketHub Verified Store\n📍 ${shopLoc}\n\n✨ ${prod.title} — ${formatPeso(prod.price)} (${shipLabel})\nSafe checkout via Cash on Delivery (COD):`;
 
   if (navigator.share) {
     try {
-      await navigator.share({ title: shareTitle, text: shareText, url: shareUrl });
+      await navigator.share({ title: shareTitle, text: shareIntro, url: shareUrl });
       return;
     } catch (err) {
       if (err?.name === 'AbortError') return;
     }
   }
 
+  const fullCopyText = `${shareIntro}\n${shareUrl}`;
   try {
-    await navigator.clipboard.writeText(shareUrl);
-    showToast('Product link copied! Share it on Facebook, Messenger, or TikTok.');
+    await navigator.clipboard.writeText(fullCopyText);
+    showToast('Product invite & link copied! Ready to share sa Messenger o Facebook.');
   } catch (_) {
-    window.prompt('Copy this product link to share:', shareUrl);
+    window.prompt('Copy this product invite & link to share:', fullCopyText);
   }
 }
 
@@ -261,6 +263,16 @@ export function openExpandedProduct(productId) {
   }
 
   document.getElementById('pdp-shop-name').textContent = shopName;
+  const shopLocEl = document.getElementById('pdp-shop-location');
+  if (shopLocEl) {
+    shopLocEl.textContent = seller?.location ? `• 📍 ${seller.location}` : '';
+  }
+  const shopAboutEl = document.getElementById('pdp-shop-about');
+  if (shopAboutEl) {
+    shopAboutEl.textContent = (seller?.description && seller.description.trim())
+      ? seller.description.trim()
+      : `${shopName} is a verified local store on MarketHub offering quality products with Cash on Delivery (COD) and fast local delivery.`;
+  }
   document.getElementById('pdp-shop-rating-stat').textContent = `${shopAvg} ★`;
   document.getElementById('pdp-shop-products-stat').textContent = shopProducts.length;
   document.getElementById('pdp-shop-sold-stat').textContent = shopSoldTotal;
