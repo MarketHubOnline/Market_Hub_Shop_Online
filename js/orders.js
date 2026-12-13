@@ -541,12 +541,21 @@ export function renderMeHubStats() {
 
 export async function handleMeNotifBannerAction() {
   const btn = document.getElementById('me-review-push-action');
+  const pushText = document.getElementById('me-review-push-text');
   const mode = btn?.dataset?.mode || 'rate';
   if (mode === 'rate') {
     filterBuyerOrdersByStage('to-rate');
   } else {
-    await requestMobileNotifPermission(true);
+    if (pushText) pushText.textContent = '⏳ Registering device for push notifications...';
+    const perm = await requestMobileNotifPermission(true);
     renderMeHubStats();
+    if (pushText && perm === 'granted') {
+      const { subscribeToWebPush } = await import('./chat.js');
+      const res = await subscribeToWebPush();
+      pushText.textContent = res?.ok
+        ? '✅ Device registered! Makakatanggap ka na ng notif kahit closed ang app.'
+        : `⚠️ Hindi na-register: ${res?.reason || 'Unknown error'}`;
+    }
   }
 }
 
