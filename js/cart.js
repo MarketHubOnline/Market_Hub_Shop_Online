@@ -136,11 +136,13 @@ export function updateCartBadge() {
   const badge = document.getElementById('cart-count');
   if (badge) badge.textContent = totalQty;
 
-  const mobileBadge = document.getElementById('mobile-cart-count');
-  if (mobileBadge) {
-    mobileBadge.textContent = totalQty;
-    mobileBadge.classList.toggle('hidden', totalQty <= 0);
-  }
+  ['mobile-cart-count', 'me-header-cart-count'].forEach(id => {
+    const b = document.getElementById(id);
+    if (b) {
+      b.textContent = totalQty;
+      b.classList.toggle('hidden', totalQty <= 0);
+    }
+  });
 }
 
 export function addToCartById(productId, qty = 1, variantOverride = null) {
