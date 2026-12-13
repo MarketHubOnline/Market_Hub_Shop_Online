@@ -2,7 +2,7 @@
 // MULTI-SELLER CHECKOUT, PER-SHOP VOUCHERS, ZONE & WEIGHT FARES
 // =========================================================
 import { supabaseClient, getSellerCommissionRate, state } from './config.js';
-import { escapeHtml, formatPeso, adjustOrderStock, showToast } from './utils.js';
+import { escapeHtml, formatPeso, adjustOrderStock, parseProductVariantsFromDesc, showToast } from './utils.js';
 import {
   saveCartToStorage,
   closeCartModal,
@@ -83,6 +83,63 @@ export async function placeOrder() {
   if (btn) btn.disabled = true;
 
   try {
+    // Verify live product stock from Supabase before creating any order
+    const cartProductIds = [...new Set(state.cart.map(i => i.product_id).filter(Boolean))];
+    if (cartProductIds.length) {
+      const { data: freshProducts, error: stockFetchErr } = await supabaseClient
+        .from('products')
+        .select('id, title, stock, description, sold_count')
+        .in('id', cartProductIds);
+
+      if (stockFetchErr) throw stockFetchErr;
+
+      const freshById = {};
+      (freshProducts || []).forEach(p => {
+        freshById[String(p.id)] = p;
+        const localProd = state.allProducts.find(lp => String(lp.id) === String(p.id));
+        if (localProd) {
+          localProd.stock = p.stock;
+          localProd.description = p.description;
+          localProd.sold_count = p.sold_count;
+        }
+      });
+
+      const requestedByProd = {};
+      for (const item of state.cart) {
+        const pid = String(item.product_id);
+        const qty = Number(item.qty || 0);
+        if (qty <= 0) {
+          showToast(`Invalid quantity for "${item.title}".`, 'error');
+          return;
+        }
+        const fp = freshById[pid];
+        if (!fp) {
+          showToast(`"${item.title}" is no longer available.`, 'error');
+          return;
+        }
+        requestedByProd[pid] = (requestedByProd[pid] || 0) + qty;
+        if (requestedByProd[pid] > Number(fp.stock || 0)) {
+          showToast(`Not enough stock for "${fp.title}" (only ${Number(fp.stock || 0)} left).`, 'error');
+          return;
+        }
+        if (item.variant_name && fp.description) {
+          const parsed = parseProductVariantsFromDesc(fp.description);
+          if (parsed.variants.length) {
+            const rawTarget = String(item.variant_name).trim();
+            const parts = rawTarget.split(' • ').map(s => s.trim());
+            const matchedVar = parsed.variants.find(v => {
+              const vName = String(v.name).trim();
+              return vName === rawTarget || parts.includes(vName);
+            });
+            if (matchedVar && Number(matchedVar.stock ?? 0) < qty) {
+              showToast(`Not enough stock for "${fp.title}" (${rawTarget}) — only ${Number(matchedVar.stock ?? 0)} left.`, 'error');
+              return;
+            }
+          }
+        }
+      }
+    }
+
     const shopNotesMap = {};
     document.querySelectorAll('.shop-order-note-input').forEach(inp => {
       const sid = inp.getAttribute('data-seller-id');
