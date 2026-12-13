@@ -998,5 +998,6 @@ Object.assign(window, {
   removeCartItem,
   selectAutoVoucher,
   applyCheckoutVoucher,
-  recalculateCartCheckoutTotals
+  recalculateCartCheckoutTotals,
+  renderCartModal
 });
