@@ -5,7 +5,7 @@ import { supabaseClient, state } from './config.js';
 import { escapeHtml, formatPeso, getProductImages, uploadCompressedImageToBucket, adjustOrderStock, showToast } from './utils.js';
 import { loadMarketplaceData } from './marketplace.js';
 import { updateAuthUI } from './auth.js';
-import { createNotification, requestMobileNotifPermission } from './chat.js';
+import { createNotification, requestMobileNotifPermission, isCurrentAccountPushRegistered } from './chat.js';
 
 let tempProfileAvatarUrl = '';
 const DELETABLE_ORDER_STATUSES = ['delivered', 'cancelled'];
@@ -531,10 +531,19 @@ export function renderMeHubStats() {
       pushBtn.textContent = '⭐ Rate Now';
       pushBtn.dataset.mode = 'rate';
     } else {
-      pushBanner.classList.remove('hidden');
-      pushText.textContent = '🔔 Register this shop/account for CP notifications.';
-      pushBtn.textContent = 'Notif Reg';
-      pushBtn.dataset.mode = 'notif';
+      pushBanner.classList.add('hidden');
+      const checkUid = state.currentUser?.id;
+      isCurrentAccountPushRegistered().then((isReg) => {
+        if (state.currentUser?.id !== checkUid) return;
+        if (isReg) {
+          pushBanner.classList.add('hidden');
+        } else {
+          pushText.textContent = '🔔 Register this shop/account for CP notifications.';
+          pushBtn.textContent = 'Notif Reg';
+          pushBtn.dataset.mode = 'notif';
+          pushBanner.classList.remove('hidden');
+        }
+      });
     }
   }
 }
@@ -548,14 +557,17 @@ export async function handleMeNotifBannerAction() {
   } else {
     if (pushText) pushText.textContent = '⏳ Registering device for push notifications...';
     const perm = await requestMobileNotifPermission(true);
-    renderMeHubStats();
-    if (pushText && perm === 'granted') {
+    if (perm === 'granted') {
       const { subscribeToWebPush } = await import('./chat.js');
       const res = await subscribeToWebPush();
-      pushText.textContent = res?.ok
-        ? '✅ Device registered! Makakatanggap ka na ng notif kahit closed ang app.'
-        : `⚠️ Hindi na-register: ${res?.reason || 'Unknown error'}`;
+      if (res?.ok) {
+        if (pushBanner) pushBanner.classList.add('hidden');
+        showToast('✅ Device registered! Makakatanggap ka na ng notif kahit closed ang app.');
+      } else if (pushText) {
+        pushText.textContent = `⚠️ Hindi na-register: ${res?.reason || 'Unknown error'}`;
+      }
     }
+    renderMeHubStats();
   }
 }
 
