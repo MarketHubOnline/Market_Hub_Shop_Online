@@ -123,6 +123,7 @@ export async function switchView(viewName, subTab = null) {
     document.getElementById(id)?.classList.add('hidden');
   });
   document.getElementById(`view-${viewName}`)?.classList.remove('hidden');
+  document.body.classList.toggle('me-tab-active', viewName === 'orders');
 
   document.querySelectorAll('[data-mobile-view]').forEach(btn => {
     btn.classList.toggle('active', btn.getAttribute('data-mobile-view') === viewName);
