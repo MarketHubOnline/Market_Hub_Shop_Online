@@ -49,15 +49,11 @@ export function getSellerCommissionRate(sellerId) {
 export const CATEGORIES = [
   'All Categories',
   'Fresh Produce & Farm',
-  'Snacks & Pasalubong',
-  'Frozen Food & Meat',
-  'Smartphones & Tablets',
-  'Gadgets & Accessories',
   'Groceries & Pantry',
+  'Frozen Food & Meat',
+  'Snacks & Pasalubong',
   'Home & Living',
-  'Fashion & Apparel',
-  'Health & Beauty',
-  'Hardware & Tools'
+  'Health & Beauty'
 ];
 
 export const PLACEHOLDER_IMG = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='400' viewBox='0 0 400 400'%3E%3Crect width='400' height='400' fill='%23f0fdf4'/%3E%3Ctext x='50%25' y='48%25' dominant-baseline='middle' text-anchor='middle' font-family='sans-serif' font-size='44'%3E🌿📦%3C/text%3E%3Ctext x='50%25' y='62%25' dominant-baseline='middle' text-anchor='middle' font-family='sans-serif' font-size='15' fill='%2315803d'%3EMarketHub Item%3C/text%3E%3C/svg%3E";
