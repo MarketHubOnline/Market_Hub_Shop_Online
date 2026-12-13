@@ -81,10 +81,16 @@ function urlBase64ToUint8Array(base64String) {
 }
 
 export async function subscribeToWebPush() {
-  if (!supabaseClient || !state.currentUser) return false;
-  if (!('serviceWorker' in navigator) || !('PushManager' in window)) return false;
-  if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return false;
-  if (!VAPID_PUBLIC_KEY || VAPID_PUBLIC_KEY.includes('PASTE_YOUR_VAPID')) return false;
+  if (!supabaseClient || !state.currentUser) return { ok: false, reason: 'Please sign in first.' };
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+    return { ok: false, reason: 'PushManager not supported (use Chrome/Edge or Add to Home Screen on iOS).' };
+  }
+  if (typeof Notification === 'undefined' || Notification.permission !== 'granted') {
+    return { ok: false, reason: 'Notification permission not granted.' };
+  }
+  if (!VAPID_PUBLIC_KEY || VAPID_PUBLIC_KEY.includes('PASTE_YOUR_VAPID')) {
+    return { ok: false, reason: 'VAPID_PUBLIC_KEY missing in config.js.' };
+  }
 
   try {
     const reg = await navigator.serviceWorker.ready;
@@ -96,9 +102,11 @@ export async function subscribeToWebPush() {
       });
     }
     const json = sub.toJSON();
-    if (!json?.endpoint || !json?.keys?.p256dh || !json?.keys?.auth) return false;
+    if (!json?.endpoint || !json?.keys?.p256dh || !json?.keys?.auth) {
+      return { ok: false, reason: 'Incomplete push subscription keys from browser.' };
+    }
 
-    await supabaseClient.from('push_subscriptions').upsert(
+    const { error } = await supabaseClient.from('push_subscriptions').upsert(
       {
         user_id: state.currentUser.id,
         endpoint: json.endpoint,
@@ -109,10 +117,14 @@ export async function subscribeToWebPush() {
       },
       { onConflict: 'endpoint' }
     );
-    return true;
+    if (error) {
+      console.warn('push_subscriptions upsert error:', error.message);
+      return { ok: false, reason: `DB error: ${error.message}` };
+    }
+    return { ok: true };
   } catch (err) {
     console.warn('subscribeToWebPush error:', err?.message || err);
-    return false;
+    return { ok: false, reason: err?.message || 'Push subscription failed.' };
   }
 }
 
@@ -139,9 +151,13 @@ export async function requestMobileNotifPermission(showConfirmAlert = true) {
 
   const perm = await Notification.requestPermission();
   if (perm === 'granted') {
-    await subscribeToWebPush();
+    const pushRes = await subscribeToWebPush();
     if (showConfirmAlert) {
-      showToast('Mobile notifications enabled!');
+      if (pushRes?.ok) {
+        showToast('Mobile notifications enabled & device registered!');
+      } else {
+        showToast(`Notif ON, pero hindi na-register sa push DB: ${pushRes?.reason || 'Unknown error'}`, 'warning');
+      }
       await showDeviceNotification(
         '🔔 MarketHub Notifications Active',
         'Makakatanggap ka na ng alerts para sa orders, delivery status, chat, at shop vouchers.',
