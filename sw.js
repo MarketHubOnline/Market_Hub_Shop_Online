@@ -1,4 +1,4 @@
-const CACHE_NAME = 'markethub-v14-20261213_7';
+const CACHE_NAME = 'markethub-v15-20261213_8';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
@@ -41,8 +41,8 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     self.registration.showNotification(payload.title || 'MarketHub', {
       body: payload.body || '',
-      icon: './icon.svg',
-      badge: './icon.svg',
+      icon: './icon-192.png',
+      badge: './badge-96.png',
       vibrate: [200, 100, 200],
       tag: payload.tag || 'markethub-push',
       renotify: true,
