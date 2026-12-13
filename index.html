@@ -4,9 +4,16 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>MarketHub — Fresh Local Market &amp; Gadgets</title>
+  <meta name="description" content="Shop fresh farm produce, pantry staples, frozen food, smartphones, and verified local shops in Roxas, Oriental Mindoro with Cash on Delivery (COD) and fast doorstep delivery." />
   <meta property="og:type" content="website" />
-  <meta property="og:title" content="MarketHub — Fresh Local Market &amp; Gadgets" />
-  <meta property="og:description" content="Shop fresh farm produce, smartphones, gadgets, and verified local shops with fast barangay delivery." />
+  <meta property="og:site_name" content="MarketHub — Verified Local Marketplace" />
+  <meta property="og:title" content="MarketHub — Verified Local Market &amp; Gadgets (COD)" />
+  <meta property="og:description" content="Direct from verified local sellers in Roxas, Oriental Mindoro. Fresh produce, pantry goods, frozen food &amp; gadgets with Cash on Delivery." />
+  <meta property="og:image" content="hero-banner.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="MarketHub — Verified Local Market &amp; Gadgets (COD)" />
+  <meta name="twitter:description" content="Direct from verified local sellers in Roxas, Oriental Mindoro. Fast doorstep delivery &amp; COD." />
+  <meta name="twitter:image" content="hero-banner.jpg" />
 
 <!-- PWA & Mobile App Manifest + Theme -->
   <link rel="manifest" href="manifest.json" />
@@ -145,13 +152,26 @@
         </div>
       </div>
 
+      <div id="mall-shops-section" class="mall-section">
+        <div class="mall-header">
+          <div class="mall-title">
+            <span>🏪</span>
+            <span>VERIFIED LOCAL SHOPS</span>
+            <span class="badge seller" style="font-size:0.65rem;">Tap a shop to explore</span>
+          </div>
+          <button id="clear-shop-top-btn" class="secondary sm hidden" onclick="clearShopFilter()">Show All Shops</button>
+        </div>
+        <div id="mall-shops-list" class="mall-shops-grid"></div>
+      </div>
+
       <div id="selected-shop-banner" class="selected-shop-banner hidden">
-        <div style="display:flex;align-items:center;gap:0.85rem;">
-          <div id="selected-shop-avatar" class="pdp-shop-avatar" style="width:48px;height:48px;font-size:1.15rem;">S</div>
+        <div style="display:flex;align-items:center;gap:0.85rem;flex:1;min-width:240px;">
+          <div id="selected-shop-avatar" class="pdp-shop-avatar" style="width:52px;height:52px;font-size:1.2rem;">S</div>
           <div>
-            <div style="font-size:0.72rem;font-weight:700;color:var(--primary-dark);text-transform:uppercase;letter-spacing:0.04em;">Verified Storefront</div>
-            <h3 id="selected-shop-title" style="margin:0.1rem 0 0;font-size:1.1rem;color:var(--text);">Shop Name</h3>
-            <p id="selected-shop-sub" style="margin:0.15rem 0 0;font-size:0.8rem;color:var(--text-secondary);">Showing all products from this seller</p>
+            <div style="font-size:0.72rem;font-weight:700;color:var(--primary-dark);text-transform:uppercase;letter-spacing:0.04em;">✓ Verified Local Storefront</div>
+            <h3 id="selected-shop-title" style="margin:0.1rem 0 0;font-size:1.12rem;color:var(--text);">Shop Name</h3>
+            <div id="selected-shop-location" style="font-size:0.76rem;color:var(--primary-dark);font-weight:600;margin-top:0.15rem;"></div>
+            <p id="selected-shop-sub" style="margin:0.25rem 0 0;font-size:0.81rem;color:var(--text-secondary);">Showing all products from this seller</p>
           </div>
         </div>
         <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
@@ -210,6 +230,7 @@
           </div>
 
           <div id="products-grid" class="grid"></div>
+          <div id="marketplace-pagination" class="pagination-bar hidden"></div>
         </div>
       </div>
     </section>
@@ -310,31 +331,38 @@
       </div>
 
       <div class="pdp-shop-bar">
-        <div class="pdp-shop-left">
-          <div id="pdp-shop-avatar" class="pdp-shop-avatar">S</div>
-          <div>
-            <div style="font-weight:700;font-size:0.98rem;color:var(--text);" id="pdp-shop-name">Seller Shop</div>
-            <div style="font-size:0.76rem;color:var(--primary-dark);font-weight:600;margin-top:0.1rem;">● Verified Local Store</div>
-            <div style="display:flex;gap:0.45rem;margin-top:0.45rem;flex-wrap:wrap;">
-              <button class="add-cart-outline sm" onclick="filterByPdpShop()">🏪 View Shop</button>
-              <button class="secondary sm" onclick="openChatFromPdp()">💬 Chat Now</button>
+        <div class="pdp-shop-top-row">
+          <div class="pdp-shop-left">
+            <div id="pdp-shop-avatar" class="pdp-shop-avatar">S</div>
+            <div>
+              <div style="font-weight:700;font-size:1rem;color:var(--text);" id="pdp-shop-name">Seller Shop</div>
+              <div style="font-size:0.76rem;color:var(--primary-dark);font-weight:600;margin-top:0.1rem;">● Verified Local Store <span id="pdp-shop-location" style="color:var(--muted);font-weight:500;"></span></div>
+              <div style="display:flex;gap:0.45rem;margin-top:0.45rem;flex-wrap:wrap;">
+                <button class="add-cart-outline sm" onclick="filterByPdpShop()">🏪 Visit Shop</button>
+                <button class="secondary sm" onclick="openChatFromPdp()">💬 Chat Now</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="pdp-shop-stats">
+            <div class="pdp-shop-stat-col">
+              <span>Shop Ratings</span>
+              <strong id="pdp-shop-rating-stat">0.0 ★</strong>
+            </div>
+            <div class="pdp-shop-stat-col">
+              <span>Products</span>
+              <strong id="pdp-shop-products-stat">0</strong>
+            </div>
+            <div class="pdp-shop-stat-col">
+              <span>Total Units Sold</span>
+              <strong id="pdp-shop-sold-stat">0</strong>
             </div>
           </div>
         </div>
 
-        <div class="pdp-shop-stats">
-          <div class="pdp-shop-stat-col">
-            <span>Shop Ratings</span>
-            <strong id="pdp-shop-rating-stat">0.0 ★</strong>
-          </div>
-          <div class="pdp-shop-stat-col">
-            <span>Products</span>
-            <strong id="pdp-shop-products-stat">0</strong>
-          </div>
-          <div class="pdp-shop-stat-col">
-            <span>Total Units Sold</span>
-            <strong id="pdp-shop-sold-stat">0</strong>
-          </div>
+        <div class="pdp-shop-about-box">
+          <span class="pdp-shop-about-label">🏪 About This Shop:</span>
+          <span id="pdp-shop-about" class="pdp-shop-about-text">Verified local seller on MarketHub.</span>
         </div>
       </div>
 
@@ -1799,7 +1827,7 @@
   <div id="toast-container" class="toast-container"></div>
 
 <!-- Modular ES6 Entry Point -->
-  <script type="module" src="js/chat.js?v=20261207_03"></script>
+  <script type="module" src="js/chat.js?v=20261213_1"></script>
   <script>
     if ('serviceWorker' in navigator) {
       let swRefreshing = false;
