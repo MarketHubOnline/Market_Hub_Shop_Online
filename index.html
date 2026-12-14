@@ -1400,19 +1400,19 @@
                   </div>
                   <div>
                     <label class="field-label">Barangay / Municipality *</label>
-                    <input type="text" id="addr-book-barangay" list="barangay-suggestions" required placeholder="e.g. Brgy. Dangay, Roxas" />
+                    <input type="text" id="addr-book-barangay" list="barangay-suggestions" required placeholder="e.g. Dangay, Paclasan, San Mariano" oninput="autoSelectAddressBookZone()" />
                   </div>
                   <div>
                     <label class="field-label">Complete Street / House / Office *</label>
                     <input type="text" id="addr-book-street" required placeholder="Sitio / Street / Bldg / Floor / Landmark" />
                   </div>
                   <div style="grid-column:1/-1;">
-                    <label class="field-label">Delivery Zone (Distance from Town / Bayan) *</label>
+                    <label class="field-label">Delivery Zone (From Roxas Public Market) *</label>
                     <select id="addr-book-zone">
-                      <option value="zone1">Zone 1 — Bayan / Poblacion &amp; Nearby (Base ₱40)</option>
-                      <option value="zone2">Zone 2 — Mid-Distance Barangays 5–10km (Base ₱65)</option>
-                      <option value="zone3">Zone 3 — Far Barangays 10–18km (Base ₱95)</option>
-                      <option value="zone4">Zone 4 — Neighboring Towns / Out-of-Town (Base ₱130)</option>
+                      <option value="zone1">Zone 1 (0–3.5 km • ₱40): Paclasan, Bagumbayan, San Isidro, Dangay, Odiong</option>
+                      <option value="zone2">Zone 2 (4–9 km • ₱65): Cantil, San Jose, San Aquilino, Victoria, San Miguel, Libertad, Libtong, Uyao</option>
+                      <option value="zone3">Zone 3 (10–14 km • ₱95): Little Tanauan, Mabuhay, Maraska, San Mariano</option>
+                      <option value="zone4">Zone 4 (15+ km • ₱130): San Rafael, Happy Valley, San Vicente / Neighboring Towns</option>
                     </select>
                   </div>
                 </div>
@@ -1600,16 +1600,16 @@
                 </div>
                 <div>
                   <label class="field-label">Barangay / Municipality *</label>
-                  <input type="text" id="checkout-barangay" list="barangay-suggestions" placeholder="Type or select barangay..." oninput="recalculateCartCheckoutTotals()" />
+                  <input type="text" id="checkout-barangay" list="barangay-suggestions" placeholder="Type or select Roxas barangay..." oninput="autoSelectCheckoutZoneFromBarangay()" />
                   <datalist id="barangay-suggestions"></datalist>
                 </div>
                 <div style="grid-column:1/-1;">
-                  <label class="field-label">Delivery Zone (Distance from Town / Bayan) *</label>
+                  <label class="field-label">Delivery Zone (From Roxas Public Market) *</label>
                   <select id="checkout-zone" onchange="recalculateCartCheckoutTotals(); renderCartModal();">
-                    <option value="zone1">Zone 1 — Bayan / Poblacion &amp; Nearby (Base ₱40)</option>
-                    <option value="zone2">Zone 2 — Mid-Distance Barangays 5–10km (Base ₱65)</option>
-                    <option value="zone3">Zone 3 — Far Barangays 10–18km (Base ₱95)</option>
-                    <option value="zone4">Zone 4 — Neighboring Towns / Out-of-Town (Base ₱130)</option>
+                    <option value="zone1">Zone 1 (0–3.5 km • ₱40): Paclasan, Bagumbayan, San Isidro, Dangay, Odiong</option>
+                    <option value="zone2">Zone 2 (4–9 km • ₱65): Cantil, San Jose, San Aquilino, Victoria, San Miguel, Libertad, Libtong, Uyao</option>
+                    <option value="zone3">Zone 3 (10–14 km • ₱95): Little Tanauan, Mabuhay, Maraska, San Mariano</option>
+                    <option value="zone4">Zone 4 (15+ km • ₱130): San Rafael, Happy Valley, San Vicente / Neighboring Towns</option>
                   </select>
                 </div>
                 <div style="grid-column:1/-1;">
@@ -1899,7 +1899,7 @@
   <div id="toast-container" class="toast-container"></div>
 
 <!-- Modular ES6 Entry Point -->
-  <script type="module" src="js/chat.js?v=20261214_01"></script>
+  <script type="module" src="js/chat.js?v=20261214_02"></script>
   <script>
     if ('serviceWorker' in navigator) {
       let swRefreshing = false;
