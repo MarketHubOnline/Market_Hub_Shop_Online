@@ -140,7 +140,7 @@ async function checkSellerDailyReminders(activeVoucherCount) {
       await createNotification(
         state.currentUser.id,
         '💡 Shop Promo Reminder',
-        'Wala ka pang active Shop Voucher! Mag-add ng Discount or Free Shipping voucher sa Seller Centre -> Shop Vouchers para mas dumami ang orders.'
+        'You have no active Shop Voucher yet! Add a Discount or Free Shipping voucher in Seller Centre -> Shop Vouchers to boost your orders.'
       );
     }
   }
@@ -154,7 +154,7 @@ async function checkSellerDailyReminders(activeVoucherCount) {
       await createNotification(
         state.currentUser.id,
         '⏳ Pending Orders Reminder',
-        `May ${pendingCount} pending order${pendingCount > 1 ? 's' : ''} ka pa na naghihintay ng confirmation sa Seller Centre.`
+        `You still have ${pendingCount} pending order${pendingCount > 1 ? 's' : ''} awaiting confirmation in Seller Centre.`
       );
     }
   }
