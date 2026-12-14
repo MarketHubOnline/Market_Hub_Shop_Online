@@ -892,8 +892,14 @@ export function computeShippingBreakdownForSellerGroup(sellerId, items, barangay
     if (tierFee > bulkySurcharge) bulkySurcharge = tierFee;
   });
 
-  const excessKg = Math.max(0, totalWeightKg - WEIGHT_FREE_LIMIT_KG);
-  const excessWeightFee = excessKg > 0 ? Math.ceil(excessKg) * WEIGHT_EXTRA_FEE_PER_KG : 0;
+  const weightCfg = Array.isArray(seller?.barangay_rates)
+    ? seller.barangay_rates.find(r => r?.is_weight_config === true)
+    : null;
+  const weightLimitKg = Number(weightCfg?.weight_limit_kg ?? WEIGHT_FREE_LIMIT_KG);
+  const extraFeePerKg = Number(weightCfg?.extra_fee_per_kg ?? WEIGHT_EXTRA_FEE_PER_KG);
+
+  const excessKg = Math.max(0, totalWeightKg - weightLimitKg);
+  const excessWeightFee = excessKg > 0 ? Math.ceil(excessKg) * extraFeePerKg : 0;
 
   let sellerRate = 0;
   if (cleanBrgy && Array.isArray(seller?.barangay_rates)) {
