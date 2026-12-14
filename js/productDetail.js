@@ -51,7 +51,7 @@ export async function shareProductLink(productId) {
   const fullCopyText = `${shareIntro}\n${shareUrl}`;
   try {
     await navigator.clipboard.writeText(fullCopyText);
-    showToast('Product invite & link copied! Ready to share sa Messenger o Facebook.');
+    showToast('Product invite & link copied! Ready to share on Messenger or Facebook.');
   } catch (_) {
     window.prompt('Copy this product invite & link to share:', fullCopyText);
   }
@@ -232,7 +232,7 @@ export function openExpandedProduct(productId) {
     : (shipFee > 0 ? `${formatPeso(shipFee)} Base Item Shipping` : 'Calculated by Delivery Zone & Weight');
   document.getElementById('pdp-area-detail').textContent = `Coverage: ${prod.delivery_area || seller?.location || 'All Areas'}`;
 
-  const brgyRates = Array.isArray(seller?.barangay_rates) ? seller.barangay_rates : [];
+  const brgyRates = (Array.isArray(seller?.barangay_rates) ? seller.barangay_rates : []).filter(r => !r?.is_weight_config && r?.name);
   document.getElementById('pdp-brgy-rates-preview').textContent = !isFree && brgyRates.length
     ? 'Barangay Rates: ' + brgyRates.map(r => `${r.name} (${Number(r.fee) === 0 ? 'Free' : formatPeso(r.fee)})`).join(' • ')
     : '';
