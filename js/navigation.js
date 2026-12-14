@@ -89,28 +89,28 @@ export async function triggerPwaInstall() {
   if (isInAppBrowser) {
     body.innerHTML = `
       <div style="background:#fffbeb;border:1px solid #fde68a;padding:0.75rem;border-radius:8px;margin-bottom:0.65rem;color:#92400e;">
-        Naka-open ka ngayon sa loob ng <strong>Messenger / Facebook browser</strong>.
+        You are currently using the <strong>Messenger / Facebook in-app browser</strong>.
       </div>
       <ol style="padding-left:1.2rem;margin:0;display:flex;flex-direction:column;gap:0.45rem;">
-        <li>I-tap ang <strong>⋯</strong> o <strong>⋮</strong> sa itaas/ibaba ng screen.</li>
-        <li>Piliin ang <strong>"Open in Chrome"</strong> o <strong>"Open in Safari"</strong>.</li>
-        <li>Pagbukas sa Chrome/Safari, i-tap ulit ang <strong>📲 Install</strong> button sa gilid ng search bar.</li>
+        <li>Tap <strong>⋯</strong> or <strong>⋮</strong> at the top or bottom of the screen.</li>
+        <li>Select <strong>"Open in Chrome"</strong> or <strong>"Open in Safari"</strong>.</li>
+        <li>Once opened in Chrome or Safari, tap the <strong>📲 Install</strong> button next to the search bar again.</li>
       </ol>
     `;
   } else if (isIos) {
     body.innerHTML = `
       <ol style="padding-left:1.2rem;margin:0;display:flex;flex-direction:column;gap:0.5rem;">
-        <li>I-tap ang <strong>Share</strong> icon (<strong>⬆️</strong>) sa ibaba ng Safari.</li>
-        <li>I-scroll pababa at piliin ang <strong>"Add to Home Screen"</strong>.</li>
-        <li>I-tap ang <strong>"Add"</strong> sa kanang itaas para lumabas ang MarketHub app sa home screen mo.</li>
+        <li>Tap the <strong>Share</strong> icon (<strong>⬆️</strong>) at the bottom of Safari.</li>
+        <li>Scroll down and select <strong>"Add to Home Screen"</strong>.</li>
+        <li>Tap <strong>"Add"</strong> in the top-right corner to add MarketHub to your home screen.</li>
       </ol>
     `;
   } else {
     body.innerHTML = `
       <ol style="padding-left:1.2rem;margin:0;display:flex;flex-direction:column;gap:0.5rem;">
-        <li>I-tap ang <strong>⋮</strong> (3 dots menu) sa kanang itaas ng Chrome.</li>
-        <li>Piliin ang <strong>"Install app"</strong> o <strong>"Add to Home screen"</strong>.</li>
-        <li>I-tap ang <strong>"Install"</strong> para lumabas ang MarketHub app sa phone mo.</li>
+        <li>Tap <strong>⋮</strong> (3-dots menu) in the top-right corner of Chrome.</li>
+        <li>Select <strong>"Install app"</strong> or <strong>"Add to Home screen"</strong>.</li>
+        <li>Tap <strong>"Install"</strong> to add the MarketHub app to your phone.</li>
       </ol>
     `;
   }
