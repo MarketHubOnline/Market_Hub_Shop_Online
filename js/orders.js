@@ -1,7 +1,7 @@
 // =========================================================
 // ACCOUNT CENTER (MY PROFILE, MULTI-ADDRESSES, VOUCHERS, PURCHASES & RECEIPTS)
 // =========================================================
-import { supabaseClient, state } from './config.js';
+import { supabaseClient, state, getZoneIdForBarangay } from './config.js';
 import { escapeHtml, formatPeso, getProductImages, uploadCompressedImageToBucket, adjustOrderStock, showToast } from './utils.js';
 import { loadMarketplaceData } from './marketplace.js';
 import { updateAuthUI } from './auth.js';
@@ -330,6 +330,15 @@ export async function saveAddressBookEntry(e) {
   resetAddressBookForm();
   renderSavedAddressesList();
   showToast(editId ? 'Address updated!' : `Saved "${label}" address!`);
+}
+
+export function autoSelectAddressBookZone() {
+  const brgyVal = document.getElementById('addr-book-barangay')?.value || '';
+  const detectedZone = getZoneIdForBarangay(brgyVal);
+  const zEl = document.getElementById('addr-book-zone');
+  if (detectedZone && zEl) {
+    zEl.value = detectedZone;
+  }
 }
 
 export function editSavedAddress(addrId) {
@@ -1220,6 +1229,7 @@ Object.assign(window, {
   saveUserProfile,
   selectAddressLabelPreset,
   saveAddressBookEntry,
+  autoSelectAddressBookZone,
   editSavedAddress,
   resetAddressBookForm,
   setDefaultSavedAddress,
