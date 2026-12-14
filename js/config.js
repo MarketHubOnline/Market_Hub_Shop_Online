@@ -75,7 +75,7 @@ export function getZoneIdForBarangay(barangayInput = '') {
   return null;
 }
 
-export const WEIGHT_FREE_LIMIT_KG = 3;
+export const WEIGHT_FREE_LIMIT_KG = 5;
 export const WEIGHT_EXTRA_FEE_PER_KG = 10;
 export const BULKY_SURCHARGES = {
   standard: 0,
