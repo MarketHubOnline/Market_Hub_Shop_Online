@@ -512,7 +512,7 @@ export function renderMeHubStats() {
   if (pushBanner && pushText && pushBtn) {
     if (!('Notification' in window)) {
       pushBanner.classList.remove('hidden');
-      pushText.textContent = 'Sa iPhone/iPad: i-tap ang Share → Add to Home Screen at doon buksan ang MarketHub para gumana ang CP notifications.';
+      pushText.textContent = 'On iPhone/iPad: tap Share → Add to Home Screen, then open MarketHub from your home screen to enable mobile notifications.';
       pushBtn.textContent = 'Check';
       pushBtn.dataset.mode = 'notif';
     } else if (Notification.permission === 'default') {
@@ -522,7 +522,7 @@ export function renderMeHubStats() {
       pushBtn.dataset.mode = 'notif';
     } else if (Notification.permission === 'denied') {
       pushBanner.classList.remove('hidden');
-      pushText.textContent = 'Naka-Block ang notifications sa browser/phone settings mo. I-allow muna sa Site Settings → Notifications, tapos i-tap ang Retry.';
+      pushText.textContent = 'Notifications are blocked in your browser/phone settings. Please allow them in Site Settings → Notifications, then tap Retry.';
       pushBtn.textContent = 'Retry';
       pushBtn.dataset.mode = 'notif';
     } else if (toRate > 0) {
@@ -549,6 +549,7 @@ export function renderMeHubStats() {
 }
 
 export async function handleMeNotifBannerAction() {
+  const pushBanner = document.getElementById('me-review-push-banner');
   const btn = document.getElementById('me-review-push-action');
   const pushText = document.getElementById('me-review-push-text');
   const mode = btn?.dataset?.mode || 'rate';
@@ -562,9 +563,9 @@ export async function handleMeNotifBannerAction() {
       const res = await subscribeToWebPush();
       if (res?.ok) {
         if (pushBanner) pushBanner.classList.add('hidden');
-        showToast('✅ Device registered! Makakatanggap ka na ng notif kahit closed ang app.');
+        showToast('✅ Device registered! You will now receive notifications even when the app is closed.');
       } else if (pushText) {
-        pushText.textContent = `⚠️ Hindi na-register: ${res?.reason || 'Unknown error'}`;
+        pushText.textContent = `⚠️ Registration failed: ${res?.reason || 'Unknown error'}`;
       }
     }
     renderMeHubStats();
