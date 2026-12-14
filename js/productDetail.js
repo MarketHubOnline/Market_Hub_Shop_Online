@@ -373,6 +373,20 @@ export function setReviewStarFilter(val) {
   renderPdpReviews();
 }
 
+function maskReviewerName(name) {
+  const clean = String(name || '').trim();
+  if (!clean || clean.toLowerCase() === 'verified buyer') return 'Verified Buyer';
+  return clean
+    .split(/\s+/)
+    .map(word => {
+      const chars = Array.from(word);
+      if (chars.length <= 1) return `${chars[0]}**`;
+      if (chars.length === 2) return `${chars[0]}*`;
+      return `${chars[0]}${'*'.repeat(Math.min(4, chars.length - 2))}${chars[chars.length - 1]}`;
+    })
+    .join(' ');
+}
+
 export function renderPdpReviews() {
   if (!state.activePdpProduct) return;
   const prodRevs = state.allReviews.filter(r => String(r.product_id) === String(state.activePdpProduct.id));
@@ -399,7 +413,7 @@ export function renderPdpReviews() {
   list.innerHTML = filtered.map(r => `
     <div class="review-card">
       <div class="row-between">
-        <strong style="font-size:0.84rem;">${escapeHtml(r.buyer_name || 'Verified Buyer')}</strong>
+        <strong style="font-size:0.84rem;">${escapeHtml(maskReviewerName(r.buyer_name))}</strong>
         <span style="font-size:0.74rem;color:var(--muted);">${new Date(r.created_at).toLocaleDateString()}</span>
       </div>
       <div style="color:#f59e0b;font-size:0.85rem;margin:0.15rem 0;">${'★'.repeat(Number(r.rating || 5))}${'☆'.repeat(5 - Number(r.rating || 5))}</div>
