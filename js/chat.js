@@ -177,11 +177,11 @@ export async function requestMobileNotifPermission(showConfirmAlert = true) {
       if (pushRes?.ok) {
         showToast('Mobile notifications enabled & device registered!');
       } else {
-        showToast(`Notif ON, pero hindi na-register sa push DB: ${pushRes?.reason || 'Unknown error'}`, 'warning');
+        showToast(`Notifications are ON, but push DB registration failed: ${pushRes?.reason || 'Unknown error'}`, 'warning');
       }
       await showDeviceNotification(
         '🔔 MarketHub Notifications Active',
-        'Makakatanggap ka na ng alerts para sa orders, delivery status, chat, at shop vouchers.',
+        'You will now receive alerts for orders, delivery status, chat messages, and shop vouchers.',
         './index.html',
         'markethub-notif-enabled'
       );
