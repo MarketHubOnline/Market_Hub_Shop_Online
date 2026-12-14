@@ -8,7 +8,9 @@ import {
   WEIGHT_FREE_LIMIT_KG,
   WEIGHT_EXTRA_FEE_PER_KG,
   BULKY_SURCHARGES,
-  getDeliveryZoneById
+  ROXAS_BARANGAYS,
+  getDeliveryZoneById,
+  getZoneIdForBarangay
 } from './config.js';
 import { escapeHtml, formatPeso, getProductImages, parseProductVariantsFromDesc, showToast } from './utils.js';
 import { renderCheckoutQrSellers } from './checkout.js';
@@ -255,13 +257,26 @@ export function closeCartModal() {
 export function populateBarangaySuggestions() {
   const datalist = document.getElementById('barangay-suggestions');
   if (!datalist) return;
-  const seen = new Set();
+  const seen = new Set(ROXAS_BARANGAYS.map(b => b.name));
   state.allSellers.forEach(s => {
     if (Array.isArray(s.barangay_rates)) {
-      s.barangay_rates.forEach(r => { if (r.name) seen.add(r.name); });
+      s.barangay_rates.forEach(r => {
+        if (!r?.is_weight_config && r?.name) seen.add(r.name);
+      });
     }
   });
   datalist.innerHTML = Array.from(seen).map(name => `<option value="${escapeHtml(name)}">`).join('');
+}
+
+export function autoSelectCheckoutZoneFromBarangay() {
+  const brgyVal = document.getElementById('checkout-barangay')?.value || '';
+  const detectedZone = getZoneIdForBarangay(brgyVal);
+  const zEl = document.getElementById('checkout-zone');
+  if (detectedZone && zEl && zEl.value !== detectedZone) {
+    zEl.value = detectedZone;
+  }
+  recalculateCartCheckoutTotals();
+  renderCartModal();
 }
 
 export function syncCheckoutAddressFromProfile() {
@@ -1004,6 +1019,7 @@ Object.assign(window, {
   removeCartItem,
   selectAutoVoucher,
   applyCheckoutVoucher,
+  autoSelectCheckoutZoneFromBarangay,
   recalculateCartCheckoutTotals,
   renderCartModal
 });
