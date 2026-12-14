@@ -268,7 +268,7 @@ export async function shareShopLink(sellerUserId) {
   const fullCopyText = `${shareIntro}\n${shareUrl}`;
   try {
     await navigator.clipboard.writeText(fullCopyText);
-    showToast(`Shop invite & link for "${shopName}" copied! Ready to share sa Messenger/FB.`);
+    showToast(`Shop invite & link for "${shopName}" copied! Ready to share on Messenger or Facebook.`);
   } catch (_) {
     window.prompt('Copy this shop invite & link to share:', fullCopyText);
   }
