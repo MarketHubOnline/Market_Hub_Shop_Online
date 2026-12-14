@@ -15,11 +15,65 @@ export const COMMISSION_RATE = 0.10;
 export const COMMISSION_EXEMPT_SELLER_IDS = [];
 
 export const DELIVERY_ZONES = [
-  { id: 'zone1', label: 'Zone 1 — Bayan / Poblacion & Nearby (Base ₱40)', baseFee: 40 },
-  { id: 'zone2', label: 'Zone 2 — Mid-Distance Barangays 5–10km (Base ₱65)', baseFee: 65 },
-  { id: 'zone3', label: 'Zone 3 — Far Barangays 10–18km (Base ₱95)', baseFee: 95 },
-  { id: 'zone4', label: 'Zone 4 — Neighboring Towns / Out-of-Town (Base ₱130)', baseFee: 130 }
+  {
+    id: 'zone1',
+    label: 'Zone 1 — Roxas Public Market / Poblacion & Nearby (0–3.5 km • Base ₱40)',
+    baseFee: 40,
+    barangays: ['Paclasan', 'Bagumbayan', 'San Isidro', 'Dangay', 'Odiong']
+  },
+  {
+    id: 'zone2',
+    label: 'Zone 2 — Mid-Distance Roxas Barangays (4–9 km from Market • Base ₱65)',
+    baseFee: 65,
+    barangays: ['Cantil', 'San Jose', 'San Aquilino', 'Victoria', 'San Miguel', 'Libertad', 'Libtong', 'Uyao']
+  },
+  {
+    id: 'zone3',
+    label: 'Zone 3 — Far / Upland Roxas Barangays (10–14 km from Market • Base ₱95)',
+    baseFee: 95,
+    barangays: ['Little Tanauan', 'Mabuhay', 'Maraska', 'San Mariano']
+  },
+  {
+    id: 'zone4',
+    label: 'Zone 4 — Remote Upland & Neighboring Towns (15+ km from Market • Base ₱130)',
+    baseFee: 130,
+    barangays: ['San Rafael', 'Happy Valley', 'San Vicente', 'Mansalay', 'Bongabong']
+  }
 ];
+
+export const ROXAS_BARANGAYS = [
+  { name: 'Paclasan (Poblacion)', zoneId: 'zone1', km: 0.5 },
+  { name: 'Bagumbayan (Poblacion)', zoneId: 'zone1', km: 1.0 },
+  { name: 'San Isidro', zoneId: 'zone1', km: 2.0 },
+  { name: 'Dangay', zoneId: 'zone1', km: 2.2 },
+  { name: 'Odiong', zoneId: 'zone1', km: 3.5 },
+  { name: 'Cantil', zoneId: 'zone2', km: 4.5 },
+  { name: 'San Jose', zoneId: 'zone2', km: 5.0 },
+  { name: 'San Aquilino', zoneId: 'zone2', km: 5.1 },
+  { name: 'Victoria', zoneId: 'zone2', km: 5.9 },
+  { name: 'San Miguel', zoneId: 'zone2', km: 7.4 },
+  { name: 'Libertad', zoneId: 'zone2', km: 7.7 },
+  { name: 'Libtong', zoneId: 'zone2', km: 8.4 },
+  { name: 'Uyao', zoneId: 'zone2', km: 8.4 },
+  { name: 'Little Tanauan', zoneId: 'zone3', km: 10.0 },
+  { name: 'Mabuhay', zoneId: 'zone3', km: 11.0 },
+  { name: 'Maraska', zoneId: 'zone3', km: 13.6 },
+  { name: 'San Mariano', zoneId: 'zone3', km: 13.7 },
+  { name: 'San Rafael', zoneId: 'zone4', km: 17.7 },
+  { name: 'Happy Valley', zoneId: 'zone4', km: 17.7 },
+  { name: 'San Vicente', zoneId: 'zone4', km: 19.7 }
+];
+
+export function getZoneIdForBarangay(barangayInput = '') {
+  const clean = String(barangayInput || '').trim().toLowerCase();
+  if (!clean) return null;
+  for (const z of DELIVERY_ZONES) {
+    if (z.barangays.some(b => clean.includes(b.toLowerCase()))) {
+      return z.id;
+    }
+  }
+  return null;
+}
 
 export const WEIGHT_FREE_LIMIT_KG = 3;
 export const WEIGHT_EXTRA_FEE_PER_KG = 10;
